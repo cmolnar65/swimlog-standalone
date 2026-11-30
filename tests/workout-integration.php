@@ -20,7 +20,7 @@ detail_check(count($pool['intervals'])===2&&$pool['intervals'][0]['kind']==='int
 $poolMarkup=WD::render($pool);detail_check(strpos($poolMarkup,'Swim intervals')!==false&&strpos($poolMarkup,'Interval 1')!==false&&strpos($poolMarkup,'Heart-Rate Zones')!==false);
 detail_check(strpos($poolMarkup,'No timestamped heart-rate samples')!==false&&strpos($poolMarkup,'PRIVATE_RAW_CANARY')===false);
 require_once SWIMLOG_EVALUATION_DIR.'includes/class-heart-rate-zones.php';
-$zoneStarts=array(100,120,140,160,180);$boundarySamples=array();foreach(array(99,100,120,140,160,180)as$i=>$bpm)$boundarySamples[]=array('timestamp'=>1000+$i,'bpm'=>$bpm);
+$zoneStarts=array(100,120,140,160,180);$boundarySamples=array();foreach(array(99,100,120,140,160,180,180)as$i=>$bpm)$boundarySamples[]=array('timestamp'=>1000+$i,'bpm'=>$bpm);
 $zoneResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($boundarySamples,$zoneStarts,6000);
 detail_check($zoneResult['below_zone_one_ms']===1000&&$zoneResult['coverage_ms']===5000&&array_column($zoneResult['zones'],'duration_ms')===array(1000,1000,1000,1000,1000));
 $noSamples=\SwimLogEvaluation\Heart_Rate_Zones::analyze(array(),$zoneStarts,60000);detail_check($noSamples['coverage_ms']===0&&$noSamples['sample_count']===0&&array_sum(array_column($noSamples['zones'],'duration_ms'))===0);
