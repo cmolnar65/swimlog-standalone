@@ -1,5 +1,6 @@
 <?php
 use SwimlogStandalone\WorkoutLog as WL; use SwimlogStandalone\CalendarView as CV; use SwimLogEvaluation\Workout;
+require_once __DIR__.'/UnitPreferences.php';
 $values=is_wp_error($log)?WL::defaults():$log['filters'];
 if(is_wp_error($log)) foreach(array('from','to','type') as $key) if(isset($_GET[$key])&&is_string($_GET[$key]))$values[$key]=$_GET[$key];
 $types=is_wp_error($log)?array('all'=>'All activities','pool'=>'Pool swimming','open_water'=>'Open-water swimming'):$log['types'];
