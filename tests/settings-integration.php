@@ -8,12 +8,13 @@ function settings_input($owner,$op,$screen,$id='new'){return array('operation'=>
 function settings_submit($owner,$input){return S::submit($owner,$input,'https://swimlog.example.test','https://swimlog.example.test');}
 $check(S::ready($owner)===true);API::remove_key($owner);$check(!S::verified($owner)&&is_wp_error(G::ready($owner,'garmin_activities')));
 update_user_meta($owner,'swimlog_public_routes','1');
-$unitInput=array('swim_course'=>'yd','running'=>'mi','walking'=>'km','cycling'=>'mi','weight'=>'lb','show_secondary'=>'1');
+$unitInput=array('swim_course'=>'yd','running'=>'mi','walking'=>'km','cycling'=>'mi','weight'=>'lb','show_secondary'=>'1');$pluginUnitsBefore=
+    \SwimLogEvaluation\Unit_Preferences::get($owner);
 $input=settings_input($owner,'swimmer_save','swimmer')+array('birthdate'=>'1965-01-02','calendar_first_day'=>'monday','training_volume_months'=>'6')+$unitInput;
 $post=$_POST;$request=$_REQUEST;$r=settings_submit($owner,$input);$check(isset($r['url'])&&$_POST===$post&&$_REQUEST===$request);$prefs=S::preferences($owner);$check($prefs['birthdate']==='1965-01-02'&&$prefs['calendar_first_day']==='monday'&&$prefs['public_results']==='0');
 $check($prefs['swim_course']==='yd'&&$prefs['running']==='mi'&&$prefs['walking']==='km'&&$prefs['cycling']==='mi'&&$prefs['weight']==='lb'&&$prefs['show_secondary']===true);
-$expectedUnits=$unitInput;$expectedUnits['show_secondary']=true;$otherUnits=\SwimLogEvaluation\Unit_Preferences::get((int)get_user_by('login','synthetic_swimmer')->ID);
-$check(\SwimLogEvaluation\Unit_Preferences::get($owner)===$expectedUnits && $otherUnits!==$expectedUnits);
+$expectedUnits=$unitInput;$expectedUnits['show_secondary']=true;$expectedPluginUnits=array_merge($pluginUnitsBefore,$expectedUnits);$otherUnits=\SwimLogEvaluation\Unit_Preferences::get((int)get_user_by('login','synthetic_swimmer')->ID);
+$check(\SwimLogEvaluation\Unit_Preferences::get($owner)===$expectedPluginUnits && $otherUnits!==$expectedPluginUnits);
 $check(get_user_meta($owner,'swimlog_public_routes',true)==='1');
 $check(is_wp_error(settings_submit($owner,$input)));
 $unchecked=settings_input($owner,'swimmer_save','swimmer')+array('birthdate'=>'1965-01-02','calendar_first_day'=>'monday','training_volume_months'=>'6')+array_diff_key($unitInput,array('show_secondary'=>true));
