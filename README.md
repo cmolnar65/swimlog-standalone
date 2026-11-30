@@ -21,8 +21,10 @@ PHP 7.4–8.5, OpenSSL, and a single-site WordPress installation are the intende
 compatibility range. CI verifies the PHP matrix against a fresh current WordPress.
 Authentication requires the existing `swimlog_view_own_results` capability.
 Calendar reads additionally honor private-land capabilities and require the installed
-schema to be at least the active plugin runtime schema. The tested plugin checkpoint
-is recorded in CI and branding provenance. Missing capabilities fail closed.
+schema to be at least the active plugin runtime schema. The exact plugin commit and
+schema used by synthetic CI are recorded in [the compatibility baseline](docs/COMPATIBILITY.md).
+That checkpoint does not identify the version installed on any live site. The standalone
+does not run plugin migrations, and missing capabilities fail closed.
 
 ## Authentication boundary
 
