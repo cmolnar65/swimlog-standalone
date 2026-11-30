@@ -2,11 +2,12 @@
 
 ## Baseline
 
-This comparison uses standalone `develop` at `cd52ac011994ebca385521eb979ffd820b0c2829`
-and plugin `develop` at `e525e042f0855b665dfd50479147a5c17ea5ced6`, checked on
-2026-11-30. The plugin commit is a synthetic test-fixture correction over the
-previously pinned `96cd68d` commit; the diff contains no runtime-code changes.
-The standalone workflow now pins the current plugin head.
+The source comparison uses plugin `develop` at
+`e525e042f0855b665dfd50479147a5c17ea5ced6`, checked on 2026-11-30. This plugin
+commit is a synthetic test-fixture correction over `96cd68d`; it changes no
+plugin runtime code. The standalone workflow pins the current plugin head. The
+integration rows below reflect the Phase 2 standalone changes on top of the
+`cd52ac011994ebca385521eb979ffd820b0c2829` audit checkpoint.
 
 The plugin checkout available locally has uncommitted changes and is behind its
 remote branch. It was used read-only; this inventory is based on fetched
@@ -21,17 +22,17 @@ remote branch. It was used read-only; this inventory is based on fetched
 | Goals | One-time performance, date-range cumulative distance and single-workout distance | Implements those three types, including first completion date and capped progress | Aligned at the current plugin head |
 | Evaluations | Personal bests, progression, comparisons, pool analytics, training trends, readiness and plan evaluation | Corresponding standalone evaluation screens and adapters are present | Existing parity; keep each service's evidence and privacy limits |
 | Garmin workouts, measurements and history | Plugin-owned import and synchronization services | Garmin setup, imports, measurements, history and synchronization screens | Existing parity through plugin services |
-| iHealth connection and measurements | Plugin OAuth and private weight and blood-pressure/pulse import workflows (`admin/class-admin-ihealth.php`, `includes/class-ihealth-*`) | No iHealth screen, route or adapter is present under `app/` or `public/` | **Gap:** expose owner connection state and permitted import actions through the standalone, reusing plugin services |
-| Health Connect connection lifecycle | Plugin authorization, one-time token management and owner-scoped import receiver (`includes/class-health-connect-*`) | No Health Connect connection, authorization or revocation screen/route is present under `app/` or `public/` | **Gap:** provide a standalone entry point for the existing plugin authorization lifecycle; do not create another token store or import database |
+| iHealth connection and measurements | Plugin OAuth and private weight and blood-pressure/pulse import workflows (`admin/class-admin-ihealth.php`, `includes/class-ihealth-*`) | Standalone screen calls the same OAuth, encrypted settings and bounded import services. Restricted to WordPress administrators, matching plugin permissions. | Implemented in Phase 2; imports remain private and expose counts only |
+| Health Connect connection lifecycle | Plugin authorization, one-time token management and owner-scoped import receiver (`includes/class-health-connect-*`) | Standalone screen issues/revokes the existing owner token; plaintext appears once in a private no-store response. Android remains the importer. | Implemented in Phase 2; no new token store or import database |
 | Plugin administration, blocks and shortcodes | Site-wide and WordPress-specific controls and presentation | WordPress remains reachable from the configured Main Site link | Keep these WordPress-native; they are not standalone application screens |
 
 ## Implementation boundary
 
-The two confirmed gaps concern access to existing integration workflows. Any
-standalone work must call the plugin's owner-scoped authorization, import and
-storage services. Credentials, tokens, imported records, migrations and
-calculations remain WordPress/plugin-owned. No new app database or copied
-integration logic is part of the parity work.
+Integration screens call the plugin's existing authorization, import and storage
+services. iHealth remains administrator-only because the plugin enforces that
+policy. Health Connect requires the swimmer's own workout-management capability.
+Credentials, tokens, imported records, migrations and calculations remain
+WordPress/plugin-owned. No new app database or copied integration logic was added.
 
 The audit did not use the live site and does not establish which plugin version
 is deployed there. It also did not modify the plugin checkout.

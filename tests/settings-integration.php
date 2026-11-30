@@ -1,7 +1,8 @@
 <?php
 if(getenv('SWIMLOG_SYNTHETIC_TEST')!=='1')throw new RuntimeException('Disposable test flag required.');
 require_once dirname(__DIR__).'/app/Auth.php';require_once dirname(__DIR__).'/app/Settings.php';require_once dirname(__DIR__).'/app/Garmin.php';require_once dirname(__DIR__).'/tests/settings-http-mock.php';
-use SwimlogStandalone\Settings as S;use SwimlogStandalone\Garmin as G;use SwimLogEvaluation\Garmin_Personal_API as API;
+require_once dirname(__DIR__).'/app/Integrations.php';
+use SwimlogStandalone\Settings as S;use SwimlogStandalone\Garmin as G;use SwimlogStandalone\Integrations as I;use SwimLogEvaluation\Garmin_Personal_API as API;
 $user=get_user_by('login','synthetic_settings');$owner=(int)$user->ID;wp_set_current_user($owner);$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie($owner,time()+3600,'logged_in');$checks=0;
 $check=static function($v)use(&$checks){++$checks;if(!$v)throw new RuntimeException('Settings assertion '.$checks.' failed.');};
 function settings_input($owner,$op,$screen,$id='new'){return array('operation'=>$op,'nonce'=>wp_create_nonce('standalone_settings_'.$op.'_'.$id),'revision'=>S::revision($owner,$screen,$id));}
@@ -44,5 +45,16 @@ $check(is_wp_error(G::submit($owner,$history,'https://swimlog.example.test','htt
 $check(is_wp_error(settings_submit($owner,settings_input($owner,'activity_sync','garmin_setup')+array('enabled'=>'1','types'=>array('lap_swimming')))));
 $remove=settings_input($owner,'key_remove','garmin_setup')+array('confirm_remove'=>'1');$check(isset(settings_submit($owner,$remove)['url'])&&!API::is_configured($owner));
 $delete=settings_input($owner,'location_delete','locations',$id)+array('location_id'=>$id,'confirm_delete'=>'1');$check(isset(settings_submit($owner,$delete)['url'])&&!\SwimLogEvaluation\Location::get_for_user($id,$owner));
+$integrationInput=static function($operation,$extra=array()){$input=array('operation'=>$operation,'nonce'=>wp_create_nonce('standalone_integrations'));return array_merge($input,$extra);};
+$otherOwner=(int)get_user_by('login','synthetic_swimmer')->ID;
+$check(is_wp_error(I::submit($otherOwner,$integrationInput('health_connect_issue'),'https://swimlog.example.test','https://swimlog.example.test')));
+$check(is_wp_error(I::submit($owner,$integrationInput('health_connect_issue'),'https://evil.example.test','https://swimlog.example.test')));
+$check(is_wp_error(I::submit($owner,$integrationInput('ihealth_import_weight',array('start_date'=>'2026-11-01','end_date'=>'2026-11-02','page_index'=>'1')),'https://swimlog.example.test','https://swimlog.example.test')));
+$tokenResult=I::submit($owner,$integrationInput('health_connect_issue'),'https://swimlog.example.test','https://swimlog.example.test');$check(is_array($tokenResult)&&preg_match('/^slhc_[A-Za-z0-9_-]{43}$/D',$tokenResult['token'])&&\SwimLogEvaluation\Health_Connect_Tokens::owner_for_token($tokenResult['token'])===$owner);
+$hcView=I::view($owner);$check($hcView['health_connect_active']===true&&strpos(wp_json_encode($hcView),$tokenResult['token'])===false);
+$check(is_wp_error(I::submit($owner,$integrationInput('health_connect_revoke',array('user_id'=>(string)$owner)),'https://swimlog.example.test','https://swimlog.example.test')));
+$check(is_array(I::submit($owner,$integrationInput('health_connect_revoke'),'https://swimlog.example.test','https://swimlog.example.test'))&&I::view($owner)['health_connect_active']===false);
+$check(I::view($owner)['ihealth_allowed']===false);
+$user->add_cap('manage_options');$adminIntegrations=I::view($owner);$check($adminIntegrations['ihealth_allowed']===true&&is_array($adminIntegrations['ihealth_app'])&&!isset($adminIntegrations['ihealth_app']['client_secret']));$user->remove_cap('manage_options');
 \SwimLogEvaluation\Plugin::set_garmin_sync_schedule($owner,false);\SwimLogEvaluation\Garmin_Measurement_Sync::configure(array());\SwimLogEvaluation\Garmin_History_Jobs::delete_owner($owner);
 echo 'Settings and Garmin integration passed: '.$checks." assertions.\n";

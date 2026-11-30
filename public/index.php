@@ -32,6 +32,7 @@ try {
     }
     $owner = Auth::cookieUser();
     wp_set_current_user($owner); // Refuse Application Password or other non-cookie identity.
+    if ($action === 'integrations_write' || (($_GET['screen'] ?? null) === 'integrations')) require dirname(__DIR__).'/app/integrations-route.php';
     if ($action === 'logout') {
         if ($method !== 'POST') { http_response_code(405); header('Allow: POST'); exit('POST required.'); }
         if (!$owner || ($_SERVER['HTTP_ORIGIN'] ?? '') !== $config['app_origin'] || !wp_verify_nonce(is_string($_POST['nonce'] ?? null) ? $_POST['nonce'] : '', 'swimlog_standalone_logout')) { http_response_code(403); exit('Logout request expired.'); }
