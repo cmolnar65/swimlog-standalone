@@ -122,7 +122,7 @@ jobs:
           wp eval-file "$GITHUB_WORKSPACE/tests/entry-reset.php" --path=/tmp/swimlog-wp
           python3 tests/web.py
           python3 tests/entry-web.py
-          python3 tests/settings-web.py
+          if ! python3 tests/settings-web.py; then cat /tmp/swimlog-http.log; exit 1; fi
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
           python3 tests/sharing-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/bests-integration.php" --path=/tmp/swimlog-wp
