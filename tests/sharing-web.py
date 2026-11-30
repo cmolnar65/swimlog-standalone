@@ -62,7 +62,7 @@ def master(enabled):
     if enabled:data['public_results']='1'
     status,_,response=req('/?action=settings_write',data,cookie=f['cookie'])
     if status!=303:
-        with open('/tmp/swimlog-http.log',encoding='utf-8',errors='replace') as log:diagnostics=' '.join(line.strip() for line in log if 'Swimlog standalone:' in line)
+        with open('/tmp/swimlog-http.log',encoding='utf-8',errors='replace') as log:diagnostics=' '.join(line.strip() for line in log if 'Swimlog standalone:' in line or 'Swimlog standalone synthetic diagnostic:' in line)
         raise AssertionError('Swimmer consent settings returned HTTP '+str(status)+': '+re.sub(r'\s+',' ',response)[:400]+' '+diagnostics[-1200:])
 master(False)
 body=req('/?edit_workout='+str(id),cookie=f['cookie'])[2]
