@@ -63,7 +63,7 @@ final class Settings {
         $swimmerFields=self::unitService()?array_merge(self::PREFS,self::UNIT_PREFS):self::PREFS;
         $extra=array('swimmer_save'=>$swimmerFields,'location_save'=>array_merge(self::LOCATION,array('location_id')),'location_delete'=>array('location_id','confirm_delete'),'key_save'=>array('api_key'),'key_remove'=>array('confirm_remove'),'key_test'=>array(),'activity_sync'=>array('enabled','types'),'measurement_sync'=>array('categories'))[$op];
         if(array_diff(array_keys($input),array_merge(array('operation','nonce','revision'),$extra)))return self::error('This form cannot change ownership or unrelated settings.');
-        foreach($input as$key=>$value){if(in_array($key,array('types','categories'),true)){if(!is_array($value)||count($value)>4)return self::error('Choose supported synchronization categories.');foreach($value as$v)if(!is_string($v))return self::error('Invalid synchronization selection.');}elseif(!is_string($value)||strlen($value)>12000)return self::error('Invalid settings field.');}
+        foreach($input as$key=>$value){if(in_array($key,array('types','categories'),true)){$max=$key==='types'?7:3;if(!is_array($value)||count($value)>$max)return self::error('Choose supported synchronization categories.');foreach($value as$v)if(!is_string($v))return self::error('Invalid synchronization selection.');}elseif(!is_string($value)||strlen($value)>12000)return self::error('Invalid settings field.');}
         $lock=Importer::owner_lock($owner);if(is_wp_error($lock))return self::error('Another owner operation is running. Retry shortly.',409);
         try {
             $revision=self::revision($owner,$screen,$id);if(is_wp_error($revision))return $revision;
