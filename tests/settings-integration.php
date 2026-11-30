@@ -7,13 +7,13 @@ $user=get_user_by('login','synthetic_settings');$owner=(int)$user->ID;wp_set_cur
 $check=static function($v)use(&$checks){++$checks;if(!$v)throw new RuntimeException('Settings assertion '.$checks.' failed.');};
 function settings_input($owner,$op,$screen,$id='new'){return array('operation'=>$op,'nonce'=>wp_create_nonce('standalone_settings_'.$op.'_'.$id),'revision'=>S::revision($owner,$screen,$id));}
 function settings_submit($owner,$input){return S::submit($owner,$input,'https://swimlog.example.test','https://swimlog.example.test');}
-$check(S::ready($owner)===true);API::remove_key($owner);$check(!S::verified($owner)&&is_wp_error(G::ready($owner,'garmin_activities')));
+$check(S::ready($owner)===true);$activityChoices=S::activities($owner);$check(isset($activityChoices['cycling'],$activityChoices['hiking'],$activityChoices['indoor_rowing']));API::remove_key($owner);$check(!S::verified($owner)&&is_wp_error(G::ready($owner,'garmin_activities')));
 update_user_meta($owner,'swimlog_public_routes','1');
-$unitInput=array('swim_course'=>'yd','running'=>'mi','walking'=>'km','cycling'=>'mi','weight'=>'lb','show_secondary'=>'1');$pluginUnitsBefore=
+$unitInput=array('swim_course'=>'yd','running'=>'mi','walking'=>'km','cycling'=>'mi','hiking'=>'mi','indoor_rowing'=>'m','weight'=>'lb','show_secondary'=>'1');$pluginUnitsBefore=
     \SwimLogEvaluation\Unit_Preferences::get($owner);
 $input=settings_input($owner,'swimmer_save','swimmer')+array('birthdate'=>'1965-01-02','calendar_first_day'=>'monday','training_volume_months'=>'6')+$unitInput;
 $post=$_POST;$request=$_REQUEST;$r=settings_submit($owner,$input);$check(isset($r['url'])&&$_POST===$post&&$_REQUEST===$request);$prefs=S::preferences($owner);$check($prefs['birthdate']==='1965-01-02'&&$prefs['calendar_first_day']==='monday'&&$prefs['public_results']==='0');
-$check($prefs['swim_course']==='yd'&&$prefs['running']==='mi'&&$prefs['walking']==='km'&&$prefs['cycling']==='mi'&&$prefs['weight']==='lb'&&$prefs['show_secondary']===true);
+$check($prefs['swim_course']==='yd'&&$prefs['running']==='mi'&&$prefs['walking']==='km'&&$prefs['cycling']==='mi'&&$prefs['hiking']==='mi'&&$prefs['indoor_rowing']==='m'&&$prefs['weight']==='lb'&&$prefs['show_secondary']===true);
 $expectedUnits=$unitInput;$expectedUnits['show_secondary']=true;$expectedPluginUnits=array_merge($pluginUnitsBefore,$expectedUnits);$otherUnits=\SwimLogEvaluation\Unit_Preferences::get((int)get_user_by('login','synthetic_swimmer')->ID);
 $check(\SwimLogEvaluation\Unit_Preferences::get($owner)===$expectedPluginUnits && $otherUnits!==$expectedPluginUnits);
 $check(get_user_meta($owner,'swimlog_public_routes',true)==='1');

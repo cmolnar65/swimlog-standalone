@@ -142,9 +142,9 @@ overflow at 1440, 768, 390 and 320 CSS pixels in Chromium, Firefox and WebKit.
 
 Recorded pool and open-water distances keep their stored meter or yard course on
 calendar entries and swim details; swimmer unit preferences never convert or
-combine those course-specific swims. Running and walking calendar distances use
-canonical meters with the installed plugin's per-swimmer mile/kilometer
-preference and optional alternate display. Private weight, bone-mass and
+combine those course-specific swims. Land activity calendar distances use
+canonical meters with the installed plugin's per-swimmer preference (miles or kilometers; indoor rowing also supports meters)
+and optional alternate display. Private weight, bone-mass and
 muscle-mass measurements use canonical kilograms with the plugin's
 pound/kilogram preference. Other measurement values keep their service units.
 Formatting is display-only; no workout or measurement data is rewritten. If an
@@ -180,9 +180,10 @@ standalone detail page with a return link preserving calendar date and view.
 The same-origin read-only detail endpoint requires the real WordPress cookie,
 own-results capability and a session-bound `swimlog_workout_detail` nonce. It derives
 the owner server-side and ignores client owner overrides; unknown and foreign IDs
-return the same 404. Land activities retain the existing additional owner capability
-checks. Responses are private/no-store. No notes, raw import metadata, source files,
-credentials or personal measurements are exposed by this surface.
+return the same 404. Running, walking, cycling, hiking and indoor-rowing
+activities retain the existing additional owner capability checks. Responses are
+private/no-store. No notes, raw import metadata, source files, credentials or
+personal measurements are exposed by this surface.
 
 Summary/laps/lengths/SWOLF/performances use existing plugin services. Open-water pace
 and split calculations use the existing analytics service, retaining estimated labels.
@@ -205,10 +206,11 @@ Manage workouts for existing editing/import features.
 
 `Workout::query_for_user` supplies owner-scoped queries and stable date/ID ordering.
 `Training_Trends::summarize_workouts` and `Land_Activity::distances` supply separate
-swimming/running/walking totals over all matching pages. Missing distances remain
-unknown, recorded zero remains zero, and individual rows retain original units.
-Land rows, filters and totals require the plugin's existing private-land authorization.
-No owner parameter, notes, measurements, Garmin jobs or credentials are exposed.
+swimming, running, walking, cycling, hiking and indoor-rowing totals over all
+matching pages. Missing distances remain unknown, recorded zero remains zero, and individual rows retain original units.
+Land rows, filters and totals require the plugin's existing private-land
+authorization. The five supported land activity types appear only when the plugin
+authorizes private land activity access. No owner parameter, notes, measurements, Garmin jobs or credentials are exposed.
 
 Totals aggregate up to 10,000 matching workouts in bounded service-query batches.
 Larger histories remain paginated and ask for a narrower range for totals, rather
@@ -216,6 +218,12 @@ than showing a partial total. This avoids an unbounded aggregation on every page
 without introducing table queries or duplicated calculations. Synthetic integration
 and browser checks cover pagination, filter boundaries, ownership/capability denial,
 unknown/zero/yard distances, all-page totals, empty/error states and mobile details.
+
+The recorded activity view also covers the plugin's five private land activity
+types: running, walking, cycling, hiking and indoor rowing. Calendar cards, Workout
+Log filters and totals, and workout details call the existing plugin services;
+unit choices come from the plugin's swimmer preferences. These activities stay out
+of swimming-only evaluations and goal progress.
 
 Pool details also show total identified rest and calculated moving time (elapsed
 minus rest). Positive, complete rest-lap timing takes precedence; otherwise complete
@@ -393,7 +401,9 @@ row revision covering results and notes.…2997 tokens truncated…come SVG path
 paths. A null route emits no geometry, JSON, hidden coordinates, preloads or map
 requests. No tiles/provider receives routes. Route consent is independent: old
 swimlog_public_ows_routes authorizes swimming only; swimlog_public_routes covers
-supported sports. Cycling is deferred. Private calendar/measurement access is
+supported sports. Public cycling, hiking and indoor-rowing workout pages/routes
+remain deferred; their owner-only calendar, log and detail views are available.
+Private calendar/measurement access is
 unchanged; a public land projection grants no private-calendar or mutation access.
 
 Every public response (including 404s) is private, no-store; public DTOs/geometry

@@ -2,7 +2,7 @@
 <section class="calendar-panel workout-page" aria-labelledby="volume-title"><h2 id="volume-title">Training Volume</h2>
 <?php if(is_wp_error($volume)): ?><p role="alert"><?php echo esc_html($volume->get_error_message()); ?></p><?php else:$v=$volume; ?>
 <p>Pool training volume by stroke · Last <?php echo esc_html($v['months']); ?> months</p>
-<p>Swimming only: active pool lengths provide distance and time. Rest, open-water swims, running and walking are excluded. Meter and yard courses stay separate. These filters do not change your saved preference.</p>
+<p>Swimming only: active pool lengths provide distance and time. Rest, open-water swims and all land activities are excluded. Meter and yard courses stay separate. These filters do not change your saved preference.</p>
 <form method="get" class="log-filters"><input type="hidden" name="screen" value="volume">
 <div><label for="volume-months">Period (months)</label><input id="volume-months" name="months" type="number" min="1" max="24" required value="<?php echo esc_attr($v['months']); ?>"></div>
 <div><label for="volume-course">Course</label><select id="volume-course" name="course"><?php foreach(array(''=>'All courses (shown separately)','m'=>'Meters','yd'=>'Yards')as$key=>$label): ?><option value="<?php echo esc_attr($key); ?>" <?php selected($v['course'],$key); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></div>

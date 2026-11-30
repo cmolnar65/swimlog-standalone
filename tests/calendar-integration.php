@@ -13,7 +13,7 @@ $other=(int)get_user_by('login','synthetic_other')->ID;
 $GLOBALS['calendar_checks']=0;
 function calendar_check($value) { ++$GLOBALS['calendar_checks']; if(!$value) throw new RuntimeException('Calendar assertion '.$GLOBALS['calendar_checks'].' failed.'); }
 $oldUnits=get_user_meta($owner,'swimlog_unit_preferences',true);
-update_user_meta($owner,'swimlog_unit_preferences',array('swim_course'=>'yd','running'=>'mi','walking'=>'mi','cycling'=>'km','weight'=>'lb','show_secondary'=>true));
+update_user_meta($owner,'swimlog_unit_preferences',array('swim_course'=>'yd','running'=>'mi','walking'=>'mi','cycling'=>'km','hiking'=>'mi','indoor_rowing'=>'m','weight'=>'lb','show_secondary'=>true));
 $calendar=CV::load($owner,array('user'=>$other));
 calendar_check(!is_wp_error($calendar));
 calendar_check(count($calendar['days'])%7===0 && count($calendar['days'])<=42);
@@ -24,11 +24,13 @@ calendar_check(strpos($serialized,'PRIVATE_NOTES_CANARY')===false);
 calendar_check(strpos($serialized,'Synthetic planned swim')!==false);
 calendar_check(strpos($serialized,'"label":"Run"')!==false);
 calendar_check(strpos($serialized,'"label":"Walk"')!==false);
+calendar_check(strpos($serialized,'"label":"Cycling"')!==false&&strpos($serialized,'"label":"Hike"')!==false&&strpos($serialized,'"label":"Indoor row"')!==false);
 $today=$calendar['today']->format('Y-m-d');
 $todayItems=$calendar['days'][$today]['items'];
 $running=array_values(array_filter($todayItems,function($item){return $item['type']==='running';}))[0];
 $pool=array_values(array_filter($todayItems,function($item){return $item['type']==='pool';}))[0];
 calendar_check($running['distance']==='1.86 mi (3.00 km)');
+foreach(array('cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row')as$type=>$label){$activity=array_values(array_filter($todayItems,function($item)use($type){return $item['type']===$type;}))[0];calendar_check($activity['label']===$label&&$activity['distance']!=='Distance unavailable');}
 calendar_check($pool['distance']==='2,000 m');
 $itemMethod=new ReflectionMethod(CV::class,'item');$itemMethod->setAccessible(true);
 $yard=$itemMethod->invoke(null,array('id'=>1,'workout_type'=>'pool','total_distance_m'=>914.4,'original_distance'=>1000,'original_distance_unit'=>'yd','elapsed_time_ms'=>null,'location'=>null,'has_personal_best'=>false,'matched_to_plan'=>false),'workouts',$owner);
@@ -37,7 +39,7 @@ calendar_check(UP::measurementValue('weight',70,'kg',$owner)==='154.3 lb (70.0 k
 calendar_check(UP::measurementValue('bone_mass',2.5,'kg',$owner)==='5.5 lb (2.5 kg)');
 $week=array_values(array_filter($calendar['weeks'],function($w)use($today){return $w['start']<=$today&&$w['end']>=$today;}))[0];
 calendar_check((float)$week['distance_m']===4500.0);
-calendar_check((float)$week['running_distance_m']===3000.0 && (int)$week['walking_distance_samples']===0);
+calendar_check((float)$week['running_distance_m']===3000.0 && (int)$week['walking_distance_samples']===0&&(float)$week['cycling_distance_m']===12000.0&&(float)$week['hiking_distance_m']===5000.0&&(float)$week['indoor_rowing_distance_m']===2000.0);
 calendar_check(is_wp_error(CV::load($other,array())));
 calendar_check(is_wp_error(CV::load($owner,array('date'=>array('bad')))));
 calendar_check(is_wp_error(CV::load($owner,array('date'=>'2026-02-30'))));

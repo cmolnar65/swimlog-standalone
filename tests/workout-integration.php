@@ -66,7 +66,7 @@ detail_check($recorded['summary']['Recorded moving time']==='28:20.00'&&$recorde
 detail_check((int)\SwimLogEvaluation\Workout::get_for_user($ids['pool'],$owner)->moving_time_ms===1700000);
 \SwimLogEvaluation\Database::write('update',\SwimLogEvaluation\Database::table('workouts'),array('moving_time_ms'=>null),array('id'=>$ids['pool']));
 $oldUnits=get_user_meta($owner,'swimlog_unit_preferences',true);
-update_user_meta($owner,'swimlog_unit_preferences',array('swim_course'=>'yd','running'=>'mi','walking'=>'mi','cycling'=>'km','weight'=>'lb','show_secondary'=>true));
+update_user_meta($owner,'swimlog_unit_preferences',array('swim_course'=>'yd','running'=>'mi','walking'=>'mi','cycling'=>'km','hiking'=>'mi','indoor_rowing'=>'m','weight'=>'lb','show_secondary'=>true));
 $nativePool=WD::load($owner,$ids['pool']); detail_check(!is_wp_error($nativePool) && $nativePool['summary']['Distance']==='2,000 m');
 $run=WD::load($owner,$ids['running']); detail_check(!is_wp_error($run) && $run['summary']['Environment']==='Unknown' && $run['summary']['Distance']==='1.86 mi (3.00 km)');
 detail_check(substr_count($run['route'],'<polyline')===2);
@@ -75,11 +75,13 @@ detail_check(strpos($run['route'],'style=')===false && strpos($run['route'],'10.
 detail_check(strpos(WD::render($run),'SWOLF')===false && strpos(WD::render($run),'Lengths and rest')===false);
 $walk=WD::load($owner,$ids['walking']); detail_check($walk['summary']['Distance']==='Distance unavailable' && $walk['route']==='');
 detail_check(strpos(WD::render($walk),'No usable GPS route')!==false);
+foreach(array('cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row')as$type=>$label){$activity=WD::load($owner,$ids[$type]);detail_check(!is_wp_error($activity)&&$activity['label']===$label&&isset($activity['summary']['Environment'])&&strpos(WD::render($activity),'SWOLF')===false);}
 $open=WD::load($owner,$ids['open_water']); detail_check($open['type']==='open_water' && !empty($open['analytics']['splits']));
 detail_check(strpos(WD::render($open),'Open-water summary')!==false && strpos(WD::render($open),'Lengths and rest')===false);
 $foreign=WD::load($owner,$ids['foreign']); $missing=WD::load($owner,99999999);
 detail_check(is_wp_error($foreign) && $foreign->get_error_message()===$missing->get_error_message() && $foreign->get_error_data()['status']===404);
 $user=get_user_by('id',$owner); $user->add_cap('swimlog_manage_all_users'); detail_check(is_wp_error(WD::load($owner,$ids['foreign']))); $user->remove_cap('swimlog_manage_all_users');
+$user->add_cap('swimlog_manage_own_workouts',false);wp_set_current_user(0);wp_set_current_user($owner);foreach(array('cycling','hiking','indoor_rowing')as$type)detail_check(is_wp_error(WD::load($owner,$ids[$type])));$user->add_cap('swimlog_manage_own_workouts',true);wp_set_current_user(0);wp_set_current_user($owner);
 foreach(array(null,array('bad'),0,-1,'1 OR 1=1') as $id) detail_check(is_wp_error(WD::load($owner,$id)));
 $user->add_cap('swimlog_manage_own_workouts',false); wp_set_current_user(0); wp_set_current_user($owner);
 detail_check(is_wp_error(WD::load($owner,$ids['running'])));

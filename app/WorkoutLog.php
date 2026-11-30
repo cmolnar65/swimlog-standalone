@@ -25,7 +25,7 @@ final class WorkoutLog {
         require_once SWIMLOG_EVALUATION_DIR.'includes/class-training-trends.php';
         $land=class_exists('SwimLogEvaluation\\Land_Activity') && \SwimLogEvaluation\Land_Activity::authorized($owner);
         $types=array('all'=>'All activities','pool'=>'Pool swimming','open_water'=>'Open-water swimming');
-        if ($land) $types+=array('running'=>'Running','walking'=>'Walking');
+        if ($land) $types+=array('running'=>'Running','walking'=>'Walking','cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing');
         $filters=self::defaults();
         foreach(array('from','to','type') as $key) if(array_key_exists($key,$query)) $filters[$key]=$query[$key];
         if (!self::date($filters['from']) || !self::date($filters['to'])) return new \WP_Error('log_dates','Choose valid dates between 1900 and 2199, or leave a date blank.');
@@ -53,7 +53,7 @@ final class WorkoutLog {
             $totals=array('Swimming'=>array('distance'=>$swims['distance_m'],'count'=>$swims['workout_count'],'known'=>$known));
             if($land) {
                 $landTotals=\SwimLogEvaluation\Land_Activity::distances($rows);
-                foreach(array('running'=>'Running','walking'=>'Walking') as $key=>$label) $totals[$label]=array('distance'=>$landTotals[$key],'count'=>$landTotals[$key.'_count'],'known'=>$landTotals[$key.'_known']);
+                foreach(array('running'=>'Running','walking'=>'Walking','cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing') as $key=>$label) $totals[$label]=array('distance'=>$landTotals[$key],'count'=>$landTotals[$key.'_count'],'known'=>$landTotals[$key.'_known']);
             }
         }
         return array('rows'=>$result['rows'],'total'=>(int)$result['total'],'page'=>$page,'pages'=>$pages,'filters'=>$filters,'types'=>$types,'totals'=>$totals);
@@ -61,5 +61,5 @@ final class WorkoutLog {
     public static function url($filters,$page=1) {
         return '/?'.http_build_query(array('screen'=>'log','from'=>$filters['from'],'to'=>$filters['to'],'type'=>$filters['type'],'log_page'=>$page));
     }
-    public static function label($type) { return array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk')[$type]??'Workout'; }
+    public static function label($type) { return array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk','cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row')[$type]??'Workout'; }
 }

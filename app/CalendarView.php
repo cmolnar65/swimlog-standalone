@@ -67,12 +67,12 @@ final class CalendarView {
         return array('type'=>'goal','id'=>(int)$goal['id'],'label'=>$goal['title'],'mode'=>$singleWorkout?'Single Workout':null,'marker'=>$markers[$goal['marker']]??'Goal','target'=>$target,'progress'=>$progress,'status'=>Goals::statusLabel($goal['status']),'completion_date'=>$goal['completion_date']??null);
     }
     private static function item($row, $kind, $owner) {
-        $labels = array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk');
+        $labels = array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk','cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row');
         if ($kind === 'events') return array('id'=>(int)$row['id'],'label'=>$row['event_name'], 'type'=>'event', 'distance'=>self::distance($row['distance_value'], $row['course_unit'] ?: 'm'), 'time'=>$row['event_time'], 'location'=>$row['location'], 'pb'=>false, 'matched'=>false, 'status'=>'Event', 'instructions'=>'');
         $plan = $kind === 'planned_workouts';
         $type = $row['workout_type'];
         if ($plan) $distance=self::distance($row['planned_distance_m']);
-        elseif (in_array($type,array('running','walking'),true)) {
+        elseif (\SwimLogEvaluation\Land_Activity::is_land($type)) {
             require_once __DIR__.'/UnitPreferences.php';
             $distance=UnitPreferences::landDistance($row['total_distance_m']??null,$type,$owner,$row['original_distance']??null,$row['original_distance_unit']??'m');
         } else {

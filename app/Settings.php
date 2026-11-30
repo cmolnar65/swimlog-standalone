@@ -8,7 +8,7 @@ use SwimLogEvaluation\Importer;
 final class Settings {
     const VERIFIED_KEY='standalone_garmin_verified_credential';
     const PREFS=array('birthdate','calendar_first_day','training_volume_months','public_results','public_ows_routes','rest_api_access');
-    const UNIT_PREFS=array('swim_course','running','walking','cycling','weight','show_secondary');
+    const UNIT_PREFS=array('swim_course','running','walking','cycling','hiking','indoor_rowing','weight','show_secondary');
     const LOCATION=array('name','pool_length','pool_unit','latitude','longitude','notes');
     public static function error($text,$status=422){return new \WP_Error('standalone_settings',$text,array('status'=>$status));}
     public static function ready($owner){
@@ -43,7 +43,7 @@ final class Settings {
         return self::verified($owner)?true:self::error('Verification could not be confirmed. Test the connection again.',503);
     }
     public static function preferences($owner){$v=array();foreach(self::PREFS as$key)$v[$key]=(string)get_user_meta($owner,'swimlog_'.$key,true);if($v['public_results']==='')$v['public_results']=(string)get_option('swimlog_public_results_default','0');if(!in_array($v['calendar_first_day'],array('saturday','sunday','monday'),true))$v['calendar_first_day']='sunday';if((int)$v['training_volume_months']<1||(int)$v['training_volume_months']>24)$v['training_volume_months']='3';$units=self::unitPreferences($owner);if(is_array($units))$v=array_merge($v,$units);return $v;}
-    public static function activities($owner){$choices=array('lap_swimming'=>'Pool swims','open_water_swimming'=>'Open-water swims');if(\SwimLogEvaluation\Land_Activity::authorized($owner)&&\SwimLogEvaluation\Land_Activity::enabled())$choices+=array('running'=>'Running','walking'=>'Walking');return $choices;}
+    public static function activities($owner){$choices=array('lap_swimming'=>'Pool swims','open_water_swimming'=>'Open-water swims');if(\SwimLogEvaluation\Land_Activity::authorized($owner)&&\SwimLogEvaluation\Land_Activity::enabled())$choices+=array('running'=>'Running','walking'=>'Walking','cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing');return $choices;}
     public static function measurements(){return array('weight'=>'Weight','body_composition'=>'Body composition (BMI only)','spo2'=>'SpO2 provider summaries');}
     public static function location($owner,$id){if($id==='new')return null;if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,17}$/D',$id)||(float)$id>PHP_INT_MAX)return self::error('Choose a valid location.');$row=Location::get_for_user((int)$id,$owner);return $row?:self::error('Location not found.',404);}
     public static function revision($owner,$screen,$id='new'){

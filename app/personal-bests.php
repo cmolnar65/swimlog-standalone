@@ -2,7 +2,7 @@
 <section class="calendar-panel" aria-labelledby="personal-bests-title"><h2 id="personal-bests-title">Personal Bests</h2>
 <?php if(is_wp_error($bests)): ?><p role="alert"><?php echo esc_html($bests->get_error_message()); ?></p>
 <?php else:$b=$bests; ?>
-<p>Your private swimming records. Running and walking are excluded. Drill and equipment eligibility follows the Swim Log evaluator.</p>
+<p>Your private swimming records. Land activities are excluded. Drill and equipment eligibility follows the Swim Log evaluator.</p>
 <form method="get" class="log-filters"><input type="hidden" name="screen" value="bests">
 <div><label for="pb-course">Course</label><select id="pb-course" name="course"><?php foreach(array('m'=>'Meters','yd'=>'Yards')as$key=>$label): ?><option value="<?php echo esc_attr($key); ?>" <?php selected($b['course'],$key); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></div>
 <div><label for="pb-period">Record period</label><select id="pb-period" name="period"><?php foreach(array('lifetime'=>'Lifetime','current'=>'Current age group','historical'=>'Historical age group')as$key=>$label):if(($key==='current'&&!$b['current'])||($key==='historical'&&!$b['historical']))continue; ?><option value="<?php echo esc_attr($key); ?>" <?php selected($b['period'],$key); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></div>
