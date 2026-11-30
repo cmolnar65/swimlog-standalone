@@ -50,6 +50,17 @@ jobs:
           extensions: mysqli, openssl, dom, simplexml, zip
           tools: wp-cli, composer
           coverage: none
+      - name: Ensure WP-CLI is available
+        run: |
+          if command -v wp >/dev/null 2>&1; then
+            wp --info
+            exit 0
+          fi
+          curl --fail --show-error --silent --location --retry 3 --retry-all-errors \
+            https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+            --output "$RUNNER_TEMP/wp-cli.phar"
+          php "$RUNNER_TEMP/wp-cli.phar" --info
+          sudo install -m 0755 "$RUNNER_TEMP/wp-cli.phar" /usr/local/bin/wp
       - name: Lint
         run: |
           set -e
