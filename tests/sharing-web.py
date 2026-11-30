@@ -27,7 +27,12 @@ for who in (None,f['cookie'],f['manager']):
     for forbidden in ('PRIVATE_','location_name','raw_metadata','heart_rate','cadence','Photo 1','Edit Workout','workout_write','swimlog_workout_visibility_','08:12:34','is_personal_best'):check(forbidden not in body)
     check(req('/?public_workout='+str(f['ids']['private']),cookie=who)[0]==404)
 check(req('/?public_workout=999999999')[2]==req('/?public_workout='+str(f['ids']['private']))[2])
-check(req('/?public_workout='+str(f['ids']['cycling']))[0]==404)
+for activity in ('cycling','hiking','indoor_rowing'):
+    private_path='/?public_workout='+str(f['ids'][activity])
+    for who in (None,f['cookie'],f['manager']):
+        status,_,private_body=req(private_path,cookie=who)
+        missing_status,_,missing_body=req('/?public_workout=999999999',cookie=who)
+        check(status==404 and private_body==missing_body)
 check(req(url+'&fbclid=PRIVATE_TRACKING_CANARY')[0]==200 and 'PRIVATE_TRACKING_CANARY' not in req(url+'&fbclid=PRIVATE_TRACKING_CANARY')[2])
 check(req(url+'&utm_source=synthetic')[0]==200)
 check(req(url,{},method='POST')[0]==405)
@@ -79,4 +84,14 @@ check('Confirm previous sharing request' in body and re.search(r'name="make_publ
 check(req('/?public_workout='+str(pending))[0]==404)
 check(req('/?action=workout_write',form(pending,'adopt'),cookie=f['cookie'])[0]==303)
 check(req('/?public_workout='+str(pending))[0]==200)
+for activity,label in (('cycling','Cycling'),('hiking','Hiking'),('indoor_rowing','Indoor rowing')):
+    activity_id=f['ids'][activity];activity_path='/?public_workout='+str(activity_id)
+    check(req(activity_path)[0]==404)
+    check(req('/?action=workout_write',form(activity_id)|{'make_public':'1'},cookie=f['cookie'])[0]==303)
+    status,headers,body=req(activity_path)
+    check(status==200 and 'Activity</dt><dd>'+label+'</dd>' in body)
+    for forbidden in ('PRIVATE_','device_model','heart_rate','cadence','raw_metadata','user_id'):
+        check(forbidden not in body)
+    status,_,body=req('/?action=workout_write',form(activity_id),cookie=f['cookie'])
+    check(status==303 and req(activity_path)[0]==404)
 print('Canonical sharing HTTP passed: '+str(checks)+' assertions.')

@@ -7,7 +7,7 @@ foreach(array('swimlog_view_own_results','swimlog_manage_own_workouts','swimlog_
 $owner=(int)$u->ID;wp_set_current_user($owner);$ids=get_user_meta($owner,'standalone_sharing_fixture',true);
 if(!$ids){
  global $wpdb;$ids=array();$now='2026-01-01 00:00:00';
- foreach(array('pool','open_water','running','walking','cycling','private','pending')as$i=>$key){
+ foreach(array('pool','open_water','running','walking','cycling','hiking','indoor_rowing','private','pending')as$i=>$key){
   $type=in_array($key,array('private','pending'),true)?'pool':$key;
   $ok=D::write('insert',D::table('workouts'),array('user_id'=>$owner,'workout_type'=>$type,'workout_start'=>sprintf('2026-01-%02d 08:12:34',$i+1),'total_distance_m'=>1000,'original_distance'=>1000,'original_distance_unit'=>'m','original_pool_length'=>$type==='pool'?25:null,'pool_length_unit'=>$type==='pool'?'m':null,'elapsed_time_ms'=>900000,'moving_time_ms'=>850000,'primary_stroke'=>$type==='pool'?'FR':null,'notes'=>'PRIVATE_SHARING_NOTES','device_model'=>'PRIVATE_SHARING_DEVICE','average_heart_rate'=>123,'average_cadence'=>88,'created_at'=>$now,'updated_at'=>$now));
   if(!$ok)throw new RuntimeException('Sharing seed failed.');$ids[$key]=(int)$wpdb->insert_id;
@@ -18,7 +18,7 @@ if(!$ids){
  update_user_meta($owner,'standalone_sharing_fixture',$ids);
 }
 update_user_meta($owner,'swimlog_public_results','1');delete_user_meta($owner,'swimlog_public_routes');delete_user_meta($owner,'swimlog_public_ows_routes');
-foreach($ids as$key=>$id){if($key==='cycling')continue;$s=V::get_for_owner($id);$r=V::set_for_owner($id,array('visibility'=>in_array($key,array('pool','open_water','running','walking'),true)?'public':'private','route_public'=>false),wp_create_nonce('swimlog_workout_visibility_'.$id),$s['revision']);if(is_wp_error($r))throw new RuntimeException('Sharing fixture visibility failed.');}
+foreach($ids as$key=>$id){$s=V::get_for_owner($id);$r=V::set_for_owner($id,array('visibility'=>in_array($key,array('pool','open_water','running','walking'),true)?'public':'private','route_public'=>false),wp_create_nonce('swimlog_workout_visibility_'.$id),$s['revision']);if(is_wp_error($r))throw new RuntimeException('Sharing fixture visibility failed.');}
 update_user_meta($owner,'_standalone_workout_public_'.$ids['pending'],'1');
 $manager=get_user_by('login','synthetic_sharing_manager');if(!$manager){$managerId=wp_create_user('synthetic_sharing_manager','synthetic-manager-login','manager@example.test');$manager=get_user_by('id',$managerId);}
 $manager->set_role('administrator');

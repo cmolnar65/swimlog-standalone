@@ -1,5 +1,5 @@
 <?php use SwimlogStandalone\PublicWorkout as P;
-$labels=array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Running','walking'=>'Walking');
+$labels=array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Running','walking'=>'Walking','cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing');
 $title=$labels[$public['workout_type']].' · '.$public['date']; ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,noarchive"><title><?php echo esc_html($title); ?> · Swim Log</title>
 <link rel="stylesheet" href="/assets/app.css"><link rel="icon" href="/assets/brand/icon.png"><link rel="canonical" href="<?php echo esc_url($url); ?>">

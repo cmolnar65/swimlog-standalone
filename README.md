@@ -401,10 +401,11 @@ row revision covering results and notes.…2997 tokens truncated…come SVG path
 paths. A null route emits no geometry, JSON, hidden coordinates, preloads or map
 requests. No tiles/provider receives routes. Route consent is independent: old
 swimlog_public_ows_routes authorizes swimming only; swimlog_public_routes covers
-supported sports. Public cycling, hiking and indoor-rowing workout pages/routes
-remain deferred; their owner-only calendar, log and detail views are available.
-Private calendar/measurement access is
-unchanged; a public land projection grants no private-calendar or mutation access.
+all seven types accepted by the plugin's canonical `Workout_Visibility` service:
+pool, open-water, running, walking, cycling, hiking and indoor rowing. The standalone
+public page presents the same whitelist-filtered, read-only DTO for each type.
+Private land calendar/measurement access is unchanged; public sharing grants no
+private-calendar or mutation access.
 
 Every public response (including 404s) is private, no-store; public DTOs/geometry
 are never stored in app transients or persistent caches. Pages restored from browser

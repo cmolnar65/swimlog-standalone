@@ -48,7 +48,17 @@ $check(E::publicPreference($owner,$id)&&E::load($owner,(string)$id)['visibility'
 
 $check((int)V::query_public($owner,array(),1,1)['total']===5&&V::query_public($owner,array(),1,1)['pages']===5);
 $check((int)V::personal_bests($owner,'m')[100]['FR']->duration_ms===60000&&count(V::progression($owner,100,'m','FR'))===1);
-$check(is_wp_error(S::publicWorkout((string)$ids['private']))&&is_wp_error(S::publicWorkout((string)$ids['cycling'])));
+$check(is_wp_error(S::publicWorkout((string)$ids['private'])));
+foreach(array('cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing')as$key=>$label){
+ $x=$ids[$key];$check(is_wp_error(S::publicWorkout((string)$x)));
+ $state=V::get_for_owner($x);$check(!is_wp_error($state)&&!$state['effective_public']);
+ $check(isset(sharing_submit(sharing_input($x,'visibility',array('make_public'=>'1')))['url']));
+ $dto=S::publicWorkout((string)$x);$check(is_array($dto)&&$dto['workout_type']===$key);
+ $page=P::render($dto,S::url('https://swimlog.example.test',$x));$check(strpos($page,'Activity</dt><dd>'.$label.'</dd>')!==false&&strpos($page,'SECRET_')===false);
+ $filtered=V::query_public($owner,array('workout_type'=>$key));$check(1===$filtered['total']&&$x===(int)$filtered['workouts'][0]['id']);
+ $state=V::get_for_owner($x);$state=V::set_for_owner($x,array('visibility'=>'private','route_public'=>false),wp_create_nonce('swimlog_workout_visibility_'.$x),$state['revision']);
+ $check(!is_wp_error($state)&&!$state['effective_public']&&is_wp_error(S::publicWorkout((string)$x)));
+}
 $privateDto=V::get_public($ids['running']);foreach(array('notes','photos','location_name','device_model','average_heart_rate','average_cadence','measurements','raw_metadata','user_id','source_type')as$key)$check(!array_key_exists($key,$privateDto));
 // Real foreign/admin identity, never an owner supplied in a browser field.
 $oldCookie=$_COOKIE[LOGGED_IN_COOKIE];$oldIn=sharing_input($id);
