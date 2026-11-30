@@ -272,7 +272,7 @@ jobs:
             sleep 1
           done
           wp eval-file "$GITHUB_WORKSPACE/tests/settings-legacy.php" --path=/tmp/swimlog-wp
-          python3 tests/settings-web.py
+          SWIMLOG_LEGACY_HELPERS=1 python3 tests/settings-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
           SWIMLOG_LEGACY_HELPERS=1 python3 tests/sharing-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/bests-integration.php" --path=/tmp/swimlog-wp
