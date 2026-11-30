@@ -41,5 +41,12 @@ if (!get_user_meta($owner->ID,'standalone_detail_fixture',true)) {
     foreach(array('running','open_water') as $type) {
         foreach(array(1,2,3,4,5) as $sequence) \SwimLogEvaluation\Database::write('insert',\SwimLogEvaluation\Database::table('trackpoints'),array('workout_id'=>$ids[$type],'sequence_no'=>$sequence,'recorded_at'=>$day.' 09:0'.($sequence-1).':00','latitude'=>$sequence===3?null:10+$sequence/1000,'longitude'=>$sequence===3?null:20+$sequence/1000,'distance_m'=>($sequence-1)*625,'created_at'=>$now));
     }
+    foreach(array('pool','open_water','running','walking','cycling','hiking','indoor_rowing') as $type) {
+        $start=$type==='open_water'?'09:00:00':'08:00:00';
+        foreach(array(0=>100,6=>120) as $seconds=>$bpm) {
+            $recorded=(new DateTimeImmutable($day.' '.$start,wp_timezone()))->modify('+'.$seconds.' seconds')->format('Y-m-d H:i:s');
+            \SwimLogEvaluation\Database::write('insert',\SwimLogEvaluation\Database::table('trackpoints'),array('workout_id'=>$ids[$type],'sequence_no'=>100+$seconds,'recorded_at'=>$recorded,'latitude'=>null,'longitude'=>null,'heart_rate'=>$bpm,'created_at'=>$now));
+        }
+    }
     update_user_meta($owner->ID,'standalone_detail_fixture',$ids);
 }

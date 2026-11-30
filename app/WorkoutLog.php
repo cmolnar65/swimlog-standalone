@@ -45,14 +45,16 @@ final class WorkoutLog {
             $rows=array();
             for($batch=1;$batch<=max(1,(int)ceil($result['total']/500));$batch++) {
                 $portion=Workout::query_for_user($owner,$serviceFilters,$batch,500);
-                foreach($portion['rows'] as $row) $rows[]=(object)array('workout_type'=>$row->workout_type,'total_distance_m'=>$row->total_distance_m,'elapsed_time_ms'=>$row->elapsed_time_ms,'moving_time_ms'=>$row->moving_time_ms,'workout_start'=>$row->workout_start,'pool_length_unit'=>$row->pool_length_unit);
+                foreach($portion['rows'] as $row) $rows[]=$row;
             }
-            $swims=\SwimLogEvaluation\Training_Trends::summarize_workouts($rows);
-            $swimRows=array_filter($rows,static function($row){return in_array($row->workout_type,array('pool','open_water'),true);});
+            require_once __DIR__.'/WorkoutReconciliation.php';
+            $aggregateRows=WorkoutReconciliation::aggregateRows($owner,$rows);
+            $swims=\SwimLogEvaluation\Training_Trends::summarize_workouts($aggregateRows);
+            $swimRows=array_filter($aggregateRows,static function($row){return in_array($row->workout_type,array('pool','open_water'),true);});
             $known=count(array_filter($swimRows,static function($row){return null!==$row->total_distance_m;}));
             $totals=array('Swimming'=>array('distance'=>$swims['distance_m'],'count'=>$swims['workout_count'],'known'=>$known));
             if($land) {
-                $landTotals=\SwimLogEvaluation\Land_Activity::distances($rows);
+                $landTotals=\SwimLogEvaluation\Land_Activity::distances($aggregateRows);
                 foreach(array('running'=>'Running','walking'=>'Walking','cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing') as $key=>$label) $totals[$label]=array('distance'=>$landTotals[$key],'count'=>$landTotals[$key.'_count'],'known'=>$landTotals[$key.'_known']);
             }
         }

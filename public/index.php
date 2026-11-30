@@ -57,6 +57,15 @@ try {
         } elseif($action==='goal_text_preview') {$goalPreview=$result;$goalText=(string)($input['goal_text']??'');$_GET['screen']='goals';}
         else {header('Location: '.$config['app_origin'].$result['url'],true,303);exit;}
     }
+    if($action==='duplicate_review') {
+        if($method!=='POST'){http_response_code(405);header('Allow: POST');exit('POST required.');}
+        if(!$owner){http_response_code(401);exit('Sign in again before reviewing duplicate workouts.');}
+        require_once dirname(__DIR__).'/app/WorkoutReconciliation.php';
+        $result=\SwimlogStandalone\WorkoutReconciliation::submit($owner,wp_unslash($_POST),$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']);
+        if(is_wp_error($result)){http_response_code((int)($result->get_error_data()['status']??400));exit(esc_html($result->get_error_message()));}
+        $page=max(1,(int)($_POST['page']??1));
+        header('Location: '.$config['app_origin'].'/?screen=duplicates&page='.$page.'&reviewed='.rawurlencode((string)($result['status']??'updated')),true,303);exit;
+    }
     if(in_array($action,array('workout_write','workout_photo','workout_public_link'),true)||isset($_GET['edit_workout']))require dirname(__DIR__).'/app/workout-editor-route.php';
     if (in_array($action,array('settings_write','garmin_write'),true)||in_array($_GET['screen']??null,array('swimmer','locations','garmin_setup','garmin_activities','garmin_measurements','garmin_history'),true)) require dirname(__DIR__).'/app/configuration-route.php';
     if(in_array($action,array('pdf_upload','pdf_import'),true)||($_GET['screen']??null)==='training_pdf')require dirname(__DIR__).'/app/training-pdf-route.php';
@@ -142,7 +151,7 @@ try {
     $signedIn = $owner > 0 && (isset($eventForm)||isset($planForm)||isset($planActionForm)||isset($planMatchForm)||!isset($_GET['login_error']));
     if ($signedIn) {
         $screen=(isset($eventForm)||isset($planForm)||isset($planActionForm)||isset($planMatchForm))?'calendar':($_GET['screen']??'calendar');
-        if (!is_string($screen)||!in_array($screen,array('calendar','log','events','bests','volume','trends','pool','readiness','compare','compare_bests','pace','repeats','efficiency','plan_evaluation','balance','goals','sync_health'),true)) { http_response_code(400); exit('Unknown screen.'); }
+        if (!is_string($screen)||!in_array($screen,array('calendar','log','events','bests','volume','trends','pool','readiness','compare','compare_bests','pace','repeats','efficiency','plan_evaluation','balance','goals','sync_health','duplicates'),true)) { http_response_code(400); exit('Unknown screen.'); }
         $intents=array('plan','workout','edit_plan','plan_action','match_plan','event','edit_event','event_result');$intentCount=0;
         foreach($intents as$key)if(isset($_GET[$key]))++$intentCount;
         if($intentCount>1) { http_response_code(400); exit('Choose one calendar action.'); }
@@ -154,6 +163,11 @@ try {
             require_once dirname(__DIR__).'/app/SyncHealth.php';$syncHealth=\SwimlogStandalone\SyncHealth::load($owner);
             if(is_wp_error($syncHealth)){http_response_code((int)($syncHealth->get_error_data()['status']??403));exit(esc_html($syncHealth->get_error_message()));}
             $returnUrl='/?screen=sync_health';
+        } elseif($screen==='duplicates') {
+            require_once dirname(__DIR__).'/app/WorkoutReconciliation.php';
+            $duplicateReview=\SwimlogStandalone\WorkoutReconciliation::load($owner,$_GET['page']??1);
+            if(is_wp_error($duplicateReview)){http_response_code((int)($duplicateReview->get_error_data()['status']??400));$duplicateError=$duplicateReview->get_error_message();$duplicateReview=array('pairs'=>array(),'page'=>1,'pages'=>1,'total_workouts'=>0);}
+            $returnUrl='/?screen=duplicates&page='.(int)$duplicateReview['page'];
         } elseif (isset($planMatchForm)) {
             $returnUrl=$planMatchForm['context']['url'];
         } elseif (isset($planActionForm)) {

@@ -18,14 +18,15 @@ detail_check(strpos($html,'Import provenance and completeness')!==false&&$pool['
 detail_check(count($pool['diagnostics']['metrics'])===9&&count($pool['diagnostics']['counts'])===4);
 detail_check(count($pool['intervals'])===2&&$pool['intervals'][0]['kind']==='interval'&&$pool['intervals'][0]['distance']===2000.0&&$pool['intervals'][1]['kind']==='rest');
 $poolMarkup=WD::render($pool);detail_check(strpos($poolMarkup,'Swim intervals')!==false&&strpos($poolMarkup,'Interval 1')!==false&&strpos($poolMarkup,'Heart-Rate Zones')!==false);
-detail_check(strpos($poolMarkup,'No timestamped heart-rate samples')!==false&&strpos($poolMarkup,'PRIVATE_RAW_CANARY')===false);
+detail_check(strpos($poolMarkup,'No timestamped heart-rate samples')===false&&strpos($poolMarkup,'PRIVATE_RAW_CANARY')===false);
 require_once SWIMLOG_EVALUATION_DIR.'includes/class-heart-rate-zones.php';
 $zoneStarts=array(100,120,140,160,180);$boundarySamples=array();foreach(array(99,100,120,140,160,180,180)as$i=>$bpm)$boundarySamples[]=array('timestamp'=>1000+$i,'bpm'=>$bpm);
 $zoneResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($boundarySamples,$zoneStarts,6000);
 detail_check($zoneResult['below_zone_one_ms']===1000&&$zoneResult['coverage_ms']===6000&&array_column($zoneResult['zones'],'duration_ms')===array(1000,1000,1000,1000,1000));
 $noSamples=\SwimLogEvaluation\Heart_Rate_Zones::analyze(array(),$zoneStarts,60000);detail_check($noSamples['coverage_ms']===0&&$noSamples['sample_count']===0&&array_sum(array_column($noSamples['zones'],'duration_ms'))===0);
 $gapSamples=array(array('timestamp'=>1000,'bpm'=>120),array('timestamp'=>1020,'bpm'=>160));$gapResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($gapSamples,$zoneStarts,30000);detail_check($gapResult['coverage_ms']===0&&$gapResult['unmeasured_ms']===30000);
-$noHr=WD::load($owner,$ids['running']);detail_check(!is_wp_error($noHr)&&empty($noHr['heart_rate_zones']['available'])&&strpos($noHr['heart_rate_zones']['reason'],'No timestamped')!==false);if($oldZones===false)delete_user_meta($owner,'swimlog_heart_rate_zone_starts');else update_user_meta($owner,'swimlog_heart_rate_zone_starts',$oldZones);
+foreach(array('pool','open_water','running','walking','cycling','hiking','indoor_rowing') as $type){$withHr=WD::load($owner,$ids[$type]);detail_check(!is_wp_error($withHr)&&!empty($withHr['heart_rate_zones']['available'])&&$withHr['heart_rate_zones']['coverage_ms']===6000);}
+if($oldZones===false)delete_user_meta($owner,'swimlog_heart_rate_zone_starts');else update_user_meta($owner,'swimlog_heart_rate_zone_starts',$oldZones);
 $workoutTable=\SwimLogEvaluation\Database::table('workouts');\SwimLogEvaluation\Database::write('update',$workoutTable,array('pool_length_unit'=>'yd'),array('id'=>$ids['pool']));$yardIntervals=WD::load($owner,$ids['pool']);detail_check($yardIntervals['intervals'][0]['course_unit']==='yd'&&abs($yardIntervals['intervals'][0]['distance']-(2000/0.9144))<0.01);\SwimLogEvaluation\Database::write('update',$workoutTable,array('pool_length_unit'=>'m'),array('id'=>$ids['pool']));
 detail_check(in_array($pool['diagnostics']['metrics'][0]['status'],array('recorded','zero','missing'),true));
 detail_check(strpos($html,'<img src=x')===false && strpos($html,'&lt;img')!==false);

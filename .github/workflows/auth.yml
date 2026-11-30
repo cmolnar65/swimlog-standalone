@@ -134,6 +134,10 @@ jobs:
           done
           wp eval-file "$GITHUB_WORKSPACE/tests/entry-reset.php" --path=/tmp/swimlog-wp
           python3 tests/web.py
+          wp eval-file "$GITHUB_WORKSPACE/tests/reconciliation-fixture.php" --path=/tmp/swimlog-wp
+          wp eval-file "$GITHUB_WORKSPACE/tests/reconciliation-integration.php" --path=/tmp/swimlog-wp
+          python3 tests/reconciliation-web.py
+          wp eval-file "$GITHUB_WORKSPACE/tests/reconciliation-cleanup.php" --path=/tmp/swimlog-wp
           python3 tests/entry-web.py
           python3 tests/settings-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp

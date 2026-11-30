@@ -200,6 +200,11 @@ records without a usable connected segment show an explicit no-route state. Miss
 moving time, GPS, distances or stroke counts are not invented. No recorded data is
 modified. Large detail payloads fail explicitly rather than silently truncating.
 
+Workout details also verify measured five-zone coverage across pool and open-water
+swims, running, walking, cycling, hiking and indoor rowing. The synthetic fixture
+stores timestamped samples inside each workout interval and checks that the same
+plugin analysis service returns measured coverage for all seven types.
+
 ## Workout Log
 
 The top-level Workout Log is a read-only, newest-first history with inclusive From/To
@@ -224,6 +229,18 @@ than showing a partial total. This avoids an unbounded aggregation on every page
 without introducing table queries or duplicated calculations. Synthetic integration
 and browser checks cover pagination, filter boundaries, ownership/capability denial,
 unknown/zero/yard distances, all-page totals, empty/error states and mobile details.
+
+Workouts → **Review duplicate workouts** shows owner-scoped, bounded candidate pairs
+from the plugin reconciliation service. It offers link/preferred-workout, dismiss
+and undo actions with the plugin's nonce and optimistic revision checks. Both
+recordings stay in the individual history; only the nonpreferred side is excluded
+from supported private and public aggregates. Pairwise matching never infers a
+transitive group. The screen displays safe provider labels and completeness counts,
+not source IDs, filenames, raw samples or private notes. If the installed plugin
+lacks the reconciliation schema or service, the screen gives a controlled update
+message. Synthetic integration and HTTP checks cover source matching, owner and
+manage-all isolation, stale actions, preferred totals, retained history, public
+totals and secret-field exclusion.
 
 The recorded activity view also covers the plugin's five private land activity
 types: running, walking, cycling, hiking and indoor rowing. Calendar cards, Workout
