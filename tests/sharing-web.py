@@ -60,7 +60,8 @@ def master(enabled):
     data={k:html.unescape(v)for k,v in re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"',tag)}
     data.update({'birthdate':'','calendar_first_day':'sunday','training_volume_months':'3','swim_course':'m','running':'km','walking':'km','cycling':'km','hiking':'km','indoor_rowing':'m','weight':'kg'})
     if enabled:data['public_results']='1'
-    check(req('/?action=settings_write',data,cookie=f['cookie'])[0]==303)
+    status,_,response=req('/?action=settings_write',data,cookie=f['cookie'])
+    if status!=303:raise AssertionError('Swimmer consent settings returned HTTP '+str(status)+': '+re.sub(r'\s+',' ',response)[:400])
 master(False)
 body=req('/?edit_workout='+str(id),cookie=f['cookie'])[2]
 check(re.search(r'name="make_public"[^>]*checked',body) is not None and 'blocks public viewing' in body)
