@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 13163)
-Total output lines: 625
-
 Warning: truncated output (original token count: 14997)
 Total output lines: 695
 
@@ -367,7 +364,75 @@ The legacy-admin-helper compatibility run also exercises these operations.
 
 On desktop-width calendars, unmatched planned cards support native HTML drag/drop
 onto a different day that is today or later, in month and week views. A highlighted
-day sh…1163 tokens truncated…og_public_ows_routes authorizes swimming only; swimlog_public_routes covers
+day shows a valid target. Recorded sessions and matched/cancelled/skipped plans
+are not draggable. Locked plans fail the server preflight without changing data.
+Touch-width calendars retain normal scrolling and Move/Copy date-selection forms.
+
+Drag start performs a private, cookie/capability/nonce-protected read preflight
+through `PlanActions::open`. Only a move nonce, opaque revision and calendar context
+are returned; no notes/documents are serialized. Drop submits a native same-origin
+POST to the existing `plan_transfer` handler. Ownership, lock/status, CSRF, Origin,
+staleness and target-date validation are checked again before the plugin move.
+The fixed `return_to=calendar` flag returns to the target day/view; no arbitrary
+return URLs are accepted. Cancelled/rejected drags do not write, and preparation
+failures remain visible without automatic retries. Existing detail links remain
+usable without JavaScript; native anchor dragging is disabled until enhanced.
+
+## Match a recorded swim
+
+Unmatched, unlocked planned swims expose Match recorded workout from their details.
+The responsive, no-JavaScript form defaults to the planned date, allows another
+recorded date and paginates the owner's same-type swims. Already assigned swims
+are omitted; suggestions reuse `Planned_Workout::completion_candidates`. No choice
+is preselected. The swimmer explicitly selects a recorded swim and confirms.
+Empty dates and cancellation perform no write.
+
+`PlanMatch` derives the owner from the real session, requires own-results/manage-own
+capabilities, exact Origin and a plan-specific WordPress nonce, and rejects field
+overrides. Keyed plan/structure/lock and selected-record revisions prevent stale
+confirmation. An owner-scoped MySQL/MariaDB advisory lock serializes competing
+standalone matching requests; it writes no business tables and is released in a
+finally block. Other WordPress interfaces do not participate in this lock; globally
+atomic matching across those interfaces would require an approved plugin change.
+
+All association writes call `Planned_Workout::associate_completed_workout`, retaining
+its owner/type and duplicate-match checks. Existing matches cannot be replaced or
+cleared from this surface. Matching marks the plan completed and causes the existing
+structured-store service to lock the linked prescription. Notes, prescription
+content, recorded swims and performances are not rewritten. The plugin's existing
+clear/delete paths preserve recorded prescription history. Calendar highlighting
+uses this owner's explicit associations even across different planned/recorded
+dates or views. No land activities, measurements, files or Garmin credentials are
+listed. Success returns to the matched plan and preserves calendar date/view.
+
+Synthetic service/HTTP/browser checks cover date browsing, pagination, no preselected
+choice, cancellation, stale and modified records, cross-owner/type rejection,
+duplicate matches, competing match locks, preserved notes/documents/history and
+completed/highlighted states in desktop and mobile layouts.
+
+## Events and race results
+
+Calendar events open the shared desktop/mobile dialog and have protected full-page
+fallback links. Add event, Edit event and Record race result use responsive forms
+that also work without JavaScript. Event name/date/time, distance, course, stroke
+and owned location choices reuse `Event::save`; historical dates remain supported.
+Race time (including milliseconds), placement and shared event notes use
+`Event::save_result`. Metadata edits leave results intact; result edits leave race
+metadata intact. Clearing an existing time/placement requires an explicit checkbox.
+No event-delete operation is introduced. Event start times use the plugin's minute
+precision; unchanged legacy second-precision times are not silently rounded.
+
+Reads require a real cookie and own-results access; event notes/results and all
+writes additionally require the plugin's `swimlog_manage_own_events` capability.
+Location selectors and names are owner-scoped and never serialize location notes
+or coordinates. Notes are the existing shared event notes field, not a new store.
+The detail endpoint requires a separate session nonce and is private/no-store.
+Foreign and missing IDs share the same 404. POST writes require exact Origin,
+operation/ID-specific nonces, scalar/size allowlists, canonical IDs, and a keyed
+row revision covering results and notes.…2997 tokens truncated…come SVG paths; gaps are independent
+paths. A null route emits no geometry, JSON, hidden coordinates, preloads or map
+requests. No tiles/provider receives routes. Route consent is independent: old
+swimlog_public_ows_routes authorizes swimming only; swimlog_public_routes covers
 all seven types accepted by the plugin's canonical `Workout_Visibility` service:
 pool, open-water, running, walking, cycling, hiking and indoor rowing. The standalone
 public page presents the same whitelist-filtered, read-only DTO for each type.
