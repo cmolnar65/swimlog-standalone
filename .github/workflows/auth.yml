@@ -74,6 +74,7 @@ jobs:
           SWIMLOG_SYNTHETIC_TEST=1 php tests/sharing-missing-service.php
           SWIMLOG_SYNTHETIC_TEST=1 php tests/sharing-missing-service.php partial
           SWIMLOG_SYNTHETIC_TEST=1 php tests/diagnostics-missing-service.php
+          SWIMLOG_SYNTHETIC_TEST=1 php tests/diagnostics-projection.php
       - name: Fresh synthetic WordPress integration
         env:
           SWIMLOG_SYNTHETIC_TEST: '1'
