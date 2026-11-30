@@ -1,55 +1,69 @@
 # Standalone swim goals
 
-The standalone Goals screen reads and writes the installed WordPress plugin's
-schema 1.6 goals table. WordPress remains the only identity, database, and
-recorded-workout authority. The standalone app adds no goals table, migration, or
-copied workout history. Every list, progress query, calendar marker, save, and
-delete is scoped to the signed-in owner's ID and requires that owner's existing
-workout-management capability, including for users who can manage all swimmers
-elsewhere in WordPress.
+The standalone Goals screen operates on the installed plugin's owner-scoped goal
+table and uses its `Swim_Goals` service for the current v1.6 goal contract. WordPress
+remains the sole identity, database and migration authority. The app adds no goal
+schema and never runs migrations. Every goal read, write, progress calculation,
+calendar marker and delete is restricted to the signed-in cookie owner and that
+owner's existing workout-management capability, including for users who can manage
+all swimmers elsewhere in WordPress.
 
-## One-time performance goals
+## Supported goals
 
-A swimmer may choose a supported evaluated distance, a target pace per 100 in
-meters or yards, or both, and a due date. The date is inclusive. A distance-only
-goal completes when a matching evaluated performance is recorded in the selected
-course by that date, at any pace. A pace-only goal completes when any evaluated
-performance in that course meets or beats the pace target. When both are set,
-the performance must match the exact distance and course and meet the pace
-threshold. Any stroke can qualify. Only existing evaluated performances count;
-manual time or distance fields do not become an evaluated performance.
+- **One-time performance:** retains the standalone's optional distance/pace
+  compatibility behavior; evaluated performances remain course-specific.
+- **Date-range distance:** cumulative pool and open-water distance in the inclusive
+  range, or one-workout distance when Single Workout is selected. Progress stops at
+  the first qualifying swim and is capped at the target.
+- **Monthly distance:** each calendar month is evaluated separately; achieved months
+  retain the plugin's first completing swim date and immutable milestone.
+- **Weekly frequency:** counts distinct pool/open-water records in complete
+  Monday–Sunday weeks; reconciled duplicate copies do not count twice.
+- **Personal-best improvement:** compares the exact distance, meter/yard course and
+  stroke with the baseline recorded at goal creation.
+- **Duration and count:** date-range duration, longest single-workout duration and
+  pool/open-water workout count use the plugin's owner-scoped calculations.
+- **Single-workout PB:** uses the plugin's canonical workout-distance and time
+  comparison.
 
-## Date-range distance goals
+New goal types are offered only when the installed plugin exposes their constants
+and validation service. The adapter passes submitted fields through
+`Swim_Goals::normalize_input()` and creates records with `Swim_Goals::create()`.
+If a goal type is unavailable, it is omitted from the selector; unavailable text
+import shows an update notice. Plugin validation errors are returned as controlled
+form errors. Existing one-time compatibility is retained because the standalone
+supports distance-only and pace-only targets not accepted by the current native
+one-time form contract.
 
-The first and last dates are inclusive. Progress uses canonical
-`total_distance_m` values for pool and open-water workouts, across all strokes.
-Yard swims are normalized to meters in this field and count toward the same
-swimming total as meter swims; land workouts and missing distances do not count.
-The plugin stores goal targets canonically in meters as well. The standalone
-compares those meter totals and targets, then displays both in the goal's
-selected course unit (meters or yards). Cumulative goals stop on the first swim
-that reaches the target, cap the displayed total there, and record that swim's
-date. Recorded workouts and course-specific performances remain in their stored
-units and are not rewritten or merged.
+## Progress, duplicate records and history
 
-### Single Workout option
+For plugin-native goals, `Swim_Goals::list_for_user()` supplies progress and
+achievement snapshots. A linked duplicate contributes only its preferred workout
+to the totals covered by the plugin contract. Both recordings remain in individual
+history. Pool and open-water workouts count where defined; land sports are not
+included. Distance targets are stored in canonical meters and displayed in the
+selected meter or yard unit. One-time performances retain separate meter/yard
+courses and stroke evidence.
 
-Checking **Single Workout** changes a date-range distance goal to require one
-pool or open-water workout in the selected date range to meet the target. It
-uses the same canonical meter distance and selected-unit display as cumulative
-goals. Before completion, progress shows the longest individual workout in the
-range, not the sum. The first qualifying workout marks the goal achieved, records
-that workout's date, and caps progress at the target; later swims cannot raise
-the displayed total. Leaving the option unchecked retains cumulative behavior.
+Monthly and weekly goals show every plugin-returned period with its status and
+completion date. The service persists achievement rows; standalone display does
+not recompute or rewrite them. Other achieved goal types show the service's
+immutable completion date and the progress values it returns. Corrections to
+source workouts cannot rewrite the plugin's saved milestone.
 
-Progress reflects current recorded history, so correcting, importing, or
-removing a workout can change a goal's progress. It does not alter workout
-history, personal bests, planned workouts, public visibility, or other training
-evaluations. Goals stay private and are not shown by public workout views.
+## Text preview and import
+
+Text is parsed only by the plugin's `Goal_Text_Importer::parse()` using the owner's
+swim-course preference. Preview has no write side effects. Import reparses the
+submitted text, validates every definition with `Swim_Goals::normalize_input()`,
+then creates each goal with `Swim_Goals::create()` inside one WordPress database
+transaction. If any validation or create operation fails, the batch rolls back.
+Only the signed-in owner may preview or import; no owner selector, public endpoint,
+or second storage path is added.
 
 ## Calendar
 
-The private calendar marks a one-time goal on its due date. A date-range goal is
-marked on its first and last days; a one-day range has a single marker. Expanding
-a marker shows target, current progress, and status. Goal markers use the same
-owner and capability checks as the Goals screen.
+Private calendar markers delegate to `Swim_Goals::calendar_markers()` for current
+plugin-native goal types. The standalone retains its prior marker path for its
+one-time optional-target compatibility goals. Markers remain owner/capability
+checked and are not exposed through public workout sharing.

@@ -59,13 +59,23 @@ final class CalendarView {
     public static function distance($value, $unit='m') { return $value === null ? 'Distance unavailable' : number_format_i18n((float)$value, (float)$value == floor((float)$value) ? 0 : 1) . ' ' . $unit; }
     private static function goalItem($goal) {
         $markers=array('goal_due'=>'Due','goal_start'=>'Starts','goal_end'=>'Ends','goal_start_end'=>'Starts and ends');
-        $singleWorkout=$goal['goal_type']==='single_workout_distance';
-        $period=in_array($goal['goal_type'],array('period_distance','single_workout_distance'),true);
-        $target=$period?Goals::formatNumber(Goals::periodTarget($goal)).' '.$goal['course_unit']:Goals::singleTarget($goal);
-        if($period)$progress=($singleWorkout?'Longest workout: ':'').Goals::formatNumber((float)($goal['progress_native']??0)).' / '.Goals::formatNumber(Goals::periodTarget($goal)).' '.$goal['course_unit'];
-        else $progress=$goal['best_pace_ms']!==null?'Best pace '.Goals::formatPace($goal['best_pace_ms']).' / 100 '.$goal['course_unit']:'No qualifying performance yet';
-        return array('type'=>'goal','id'=>(int)$goal['id'],'label'=>$goal['title'],'mode'=>$singleWorkout?'Single Workout':null,'marker'=>$markers[$goal['marker']]??'Goal','target'=>$target,'progress'=>$progress,'status'=>Goals::statusLabel($goal['status']),'completion_date'=>$goal['completion_date']??null);
+        $type=$goal['goal_type'];$singleWorkout=in_array($type,array('single_workout_distance','single_duration','single_workout_pb'),true);
+        if(isset($goal['target_distance_m']))$target=Goals::formatNumber(Goals::periodTarget($goal)).' '.($goal['course_unit']??'m');
+        elseif(isset($goal['frequency_per_week']))$target=(int)$goal['frequency_per_week'].' swims per week';
+        elseif(isset($goal['target_duration_ms']))$target=\SwimLogEvaluation\Workout::format_duration($goal['target_duration_ms']);
+        elseif(isset($goal['target_count']))$target=(int)$goal['target_count'].' workouts';
+        elseif(isset($goal['target_improvement_ms']))$target=\SwimLogEvaluation\Workout::format_duration($goal['target_improvement_ms']).' improvement';
+        else $target=self::goalSingleTarget($goal);
+        if(isset($goal['progress_meters']))$progress=($singleWorkout?'Longest workout: ':'').Goals::formatNumber((float)($goal['progress_native']??0)).' / '.Goals::formatNumber(Goals::periodTarget($goal)).' '.($goal['course_unit']??'m');
+        elseif(isset($goal['current_session_count']))$progress=(int)$goal['current_session_count'].' / '.(int)($goal['current_target_sessions']??$goal['frequency_per_week']??0).' swims this week';
+        elseif(isset($goal['progress_duration_ms']))$progress=\SwimLogEvaluation\Workout::format_duration($goal['progress_duration_ms']).' / '.\SwimLogEvaluation\Workout::format_duration($goal['target_duration_ms']??null);
+        elseif(isset($goal['progress_count']))$progress=(int)$goal['progress_count'].' / '.(int)($goal['target_count']??0).' workouts';
+        elseif(isset($goal['target_improvement_ms'])){$improvement=isset($goal['best_pace_ms'],$goal['baseline_duration_ms'])?max(0,(int)$goal['baseline_duration_ms']-(int)$goal['best_pace_ms']):0;$progress=\SwimLogEvaluation\Workout::format_duration($improvement).' improvement';}
+        elseif(isset($goal['target_duration_ms'])||isset($goal['target_count']))$progress='Progress shown on the Goals screen';
+        else $progress=isset($goal['best_pace_ms'])&&$goal['best_pace_ms']!==null?'Best pace '.Goals::formatPace($goal['best_pace_ms']).' / 100 '.($goal['course_unit']??''):'No qualifying performance yet';
+        return array('type'=>'goal','id'=>(int)$goal['id'],'label'=>$goal['title'],'mode'=>$singleWorkout?'Single Workout':null,'marker'=>$markers[$goal['marker']]??'Goal','target'=>$target,'progress'=>$progress,'status'=>Goals::statusLabel($goal['status']??''),'completion_date'=>$goal['completion_date']??null);
     }
+    private static function goalSingleTarget($goal) { $parts=array();if(!empty($goal['target_distance_value']))$parts[]=(int)$goal['target_distance_value'].' '.($goal['course_unit']??'m');if(!empty($goal['target_pace_ms']))$parts[]=Goals::formatPace($goal['target_pace_ms']).' / 100';return$parts?implode(' · ',$parts):'Goal'; }
     private static function item($row, $kind, $owner) {
         $labels = array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk','cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row');
         if ($kind === 'events') return array('id'=>(int)$row['id'],'label'=>$row['event_name'], 'type'=>'event', 'distance'=>self::distance($row['distance_value'], $row['course_unit'] ?: 'm'), 'time'=>$row['event_time'], 'location'=>$row['location'], 'pb'=>false, 'matched'=>false, 'status'=>'Event', 'instructions'=>'');

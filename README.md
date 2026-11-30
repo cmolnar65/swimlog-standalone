@@ -116,20 +116,19 @@ capability-filtered navigation and existing plugin services.
 ## Private swimming goals
 
 The standalone Goals screen stores goals in the installed plugin's owner-scoped
-goals table and requires the swimmer's own workout-management capability. A
-one-time goal can target an evaluated distance, a course-specific pace per 100,
-or both, due by an inclusive date. Date-range goals total recorded pool and
-open-water swims from inclusive first and last days. The optional **Single
-Workout** mode requires one pool or open-water swim to reach the target; before
-completion it shows the longest single workout in the range, then caps progress
-at the target and records that workout's date. Unchecked goals retain cumulative
-progress, stopping at the first swim that reaches the target. Both modes use
-canonical meter distances (yard swims are normalized to meters), display in the
-goal's selected course unit, and exclude land and missing distances. One-time
-goals show the first qualifying performance date. Recorded swim distances and
-performances retain their course-specific units. Calendar markers show one-time
-due dates and range boundaries, with achieved dates in goal details. See
-[the standalone goals contract](docs/swim-goals.md).
+goals table and calculation services. It supports one-time performance,
+date-range distance, monthly distance, Monday–Sunday weekly swim frequency,
+personal-best improvement, date-range and single-workout duration, workout-count
+and single-workout PB goals. The plugin supplies duplicate-excluded progress,
+first qualifying dates, capped completion and immutable achievement milestones.
+Monthly and weekly goals show period-by-period achievement history. Existing
+optional one-time performance targets and their behavior are preserved by the
+standalone compatibility path. Text goals are previewed with the plugin parser
+and revalidated on import; batch creation uses the plugin's owner-scoped create
+service inside a transaction, so a failed goal leaves the batch unsaved.
+Unsupported plugin services produce an update message or controlled error. Goals
+stay private and add no database or migration. See [the standalone goals
+contract](docs/swim-goals.md).
 
 See [branding provenance](docs/BRANDING.md) and [carried-forward requirements](docs/ROADMAP.md).
 Tests activate the pinned plugin only in a disposable WordPress database. Synthetic
@@ -187,6 +186,13 @@ personal measurements are exposed by this surface.
 
 Summary/laps/lengths/SWOLF/performances use existing plugin services. Open-water pace
 and split calculations use the existing analytics service, retaining estimated labels.
+Pool lengths are grouped into intervals only at recorded rest boundaries by the
+plugin detail-presentation service; prescribed sets are never inferred. Sport
+details show the plugin's cadence label/unit and stored averages/maxima when present.
+**Heart-Rate Zones** uses the plugin's five swimmer-configured thresholds and its
+owner-scoped timestamped trackpoint or Health Connect samples. Average/maximum heart
+rate alone never produces zone time. Samples are not included in standalone output;
+long gaps stay unmeasured, and missing thresholds or samples have explicit states.
 Routes reuse the plugin's public conservative SVG renderer (including sequence/time/
 missing-point gaps), sanitized for this page's CSP. No map tile service is contacted.
 The conservative renderer also requires recorded timestamps for open-water points;

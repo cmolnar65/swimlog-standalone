@@ -42,14 +42,20 @@ try {
         header('Location: ' . $config['app_origin'] . '/?signed_out=1', true, 303); exit;
     }
     if(in_array($action,array('association_unlink','plan_delete'),true))require dirname(__DIR__).'/app/association-route.php';
-    if(in_array($action,array('goal_save','goal_delete'),true)) {
+    if(in_array($action,array('goal_save','goal_delete','goal_text_preview','goal_text_import'),true)) {
         if($method!=='POST'){http_response_code(405);header('Allow: POST');exit('POST required.');}
         if(!$owner){http_response_code(401);exit('Sign in again before changing a goal.');}
         require_once dirname(__DIR__).'/app/Goals.php';
         $input=wp_unslash($_POST);
-        $result=$action==='goal_save'?\SwimlogStandalone\Goals::submit($owner,$input,$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']):\SwimlogStandalone\Goals::delete($owner,$input,$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']);
-        if(is_wp_error($result)){http_response_code((int)($result->get_error_data()['status']??400));exit(esc_html($result->get_error_message()));}
-        header('Location: '.$config['app_origin'].$result['url'],true,303);exit;
+        if($action==='goal_save')$result=\SwimlogStandalone\Goals::submit($owner,$input,$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']);
+        elseif($action==='goal_delete')$result=\SwimlogStandalone\Goals::delete($owner,$input,$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']);
+        elseif($action==='goal_text_import')$result=\SwimlogStandalone\Goals::importText($owner,$input,$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']);
+        else $result=\SwimlogStandalone\Goals::previewText($owner,$input,$_SERVER['HTTP_ORIGIN']??'',$config['app_origin']);
+        if(is_wp_error($result)){
+            if($action!=='goal_text_preview'){http_response_code((int)($result->get_error_data()['status']??400));exit(esc_html($result->get_error_message()));}
+            $goalError=$result->get_error_message();$goalText=(string)($input['goal_text']??'');$goalPreview=null;$_GET['screen']='goals';
+        } elseif($action==='goal_text_preview') {$goalPreview=$result;$goalText=(string)($input['goal_text']??'');$_GET['screen']='goals';}
+        else {header('Location: '.$config['app_origin'].$result['url'],true,303);exit;}
     }
     if(in_array($action,array('workout_write','workout_photo','workout_public_link'),true)||isset($_GET['edit_workout']))require dirname(__DIR__).'/app/workout-editor-route.php';
     if (in_array($action,array('settings_write','garmin_write'),true)||in_array($_GET['screen']??null,array('swimmer','locations','garmin_setup','garmin_activities','garmin_measurements','garmin_history'),true)) require dirname(__DIR__).'/app/configuration-route.php';
