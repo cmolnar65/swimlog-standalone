@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 12527)
-Total output lines: 593
-
 Warning: truncated output (original token count: 14997)
 Total output lines: 695
 
@@ -133,17 +130,6 @@ goals show the first qualifying performance date. Recorded swim distances and
 performances retain their course-specific units. Calendar markers show one-time
 due dates and range boundaries, with achieved dates in goal details. See
 [the standalone goals contract](docs/swim-goals.md).
-
-## Data integrations
-
-Settings → **Data Integrations** manages Health Connect token issue/revocation
-through the plugin's owner-scoped service. A generated token is shown once in a
-private no-store response; the plugin stores only its token hash, while the
-Android app imports records into WordPress. iHealth setup and bounded private
-weight or blood-pressure/pulse imports are available only to WordPress
-administrators, matching the plugin's existing permission checks. Both workflows
-reuse plugin authorization, encryption, import validation and persistence; the
-standalone adds no credential store, integration table or health-data copy.
 
 See [branding provenance](docs/BRANDING.md) and [carried-forward requirements](docs/ROADMAP.md).
 Tests activate the pinned plugin only in a disposable WordPress database. Synthetic
@@ -281,7 +267,219 @@ validation and every business write. No admin request handlers are invoked.
 
 Existing private notes are supplied server-side and never enter the form. Status,
 recorded matches and structure posts/links are not written. Matched plans and
-recorded-swim/locked prescriptions are …3527 tokens truncated… or injury risk.
+recorded-swim/locked prescriptions are read-only in this interface. Unlocked linked
+prescriptions are preserved even when written instructions change, with a visible
+review reminder. A keyed revision detects stale forms (including notes, matches
+and linked document changes) and requires reloading. It is an optimistic check,
+not an atomic lock against simultaneous writes from other WordPress interfaces;
+no transactional/CAS contract is added to the unchanged plugin service.
+
+Synthetic service, HTTP and Chromium/Firefox/WebKit tests exercise creation, editing,
+yard conversion, millisecond precision, invalid-input retention, stale/foreign/
+unauthorized requests, CSRF/Origin failures, existing notes/history/structure
+preservation, responsive forms and cancellation. No production database is used.
+
+### Older admin helper compatibility
+
+The editor prefers plugin form-formatting helpers when they are callable. Older
+installed builds omit `Admin_UI::native_distance`, `duration_text`, `duration_ms`
+and `Admin_Planned_Workouts::normalize_form`. A small standalone form adapter
+provides equivalent unit entry and exact millisecond formatting/parsing when those
+optional helpers are absent. Canonical business validation and all writes still
+use `Planned_Workout::save`; this does not duplicate persistence or account logic.
+
+CI additionally replaces only the disposable installation's admin helper layer
+with files from the released v1.2 checkpoint, asserts all four methods are absent,
+and repeats editor integration and HTTP checks on every PHP version, plus Chromium
+flows. This tests the legacy helper interface, not the entire application against
+a v1.2 runtime/schema. Caught failures log only exception class, source basename and
+line number; messages, traces, credentials, submitted values and cookies are omitted.
+
+## Move and copy plans
+
+Planned details provide Move and Copy controls that open responsive, no-JavaScript
+date-selection forms. Targets must be today or a future date. Move is restricted to
+unmatched, unlocked plans with status `planned`; it calls `Planned_Workout::move`
+and retains the same plan ID, instructions, notes and structure link. Copy calls
+`Planned_Workout::duplicate`, including its existing structured-document validation
+and rollback behavior. Matched/locked plans can be copied as independent new plans;
+the original, recorded match and locked prescription remain unchanged. The plugin
+creates a separate unlocked structure for the copy. No ad hoc table writes occur.
+
+Both operations require the real session, own-results/manage-own capabilities,
+exact Origin and operation/plan-specific WordPress nonces. Strict field allowlists
+reject ownership/history overrides; keyed revisions include the source plan,
+structure and lock state. Stale forms require reloading. As with editing, this is
+an optimistic check rather than a transaction spanning other WordPress interfaces.
+Unsupported plugin service methods fail explicitly. Cancellation performs no write.
+Success redirects to the resulting plan on the target calendar date, retaining
+month/week view. Source controls retain calendar context on desktop and mobile.
+
+Synthetic integration, HTTP and browser coverage includes moved IDs/dates, copied
+structure independence, original notes/matches/lock preservation, invalid documents
+without orphan plans, stale/foreign/CSRF rejection, target navigation and cancellation.
+The legacy-admin-helper compatibility run also exercises these operations.
+
+## Desktop calendar drag/drop
+
+On desktop-width calendars, unmatched planned cards support native HTML drag/drop
+onto a different day that is today or later, in month and week views. A highlighted
+day shows a valid target. Recorded sessions and matched/cancelled/skipped plans
+are not draggable. Locked plans fail the server preflight without changing data.
+Touch-width calendars retain normal scrolling and Move/Copy date-selection forms.
+
+Drag start performs a private, cookie/capability/nonce-protected read preflight
+through `PlanActions::open`. Only a move nonce, opaque revision and calendar context
+are returned; no notes/documents are serialized. Drop submits a native same-origin
+POST to the existing `plan_transfer` handler. Ownership, lock/status, CSRF, Origin,
+staleness and target-date validation are checked again before the plugin move.
+The fixed `return_to=calendar` flag returns to the target day/view; no arbitrary
+return URLs are accepted. Cancelled/rejected drags do not write, and preparation
+failures remain visible without automatic retries. Existing detail links remain
+usable without JavaScript; native anchor dragging is disabled until enhanced.
+
+## Match a recorded swim
+
+Unmatched, unlocked planned swims expose Match recorded workout from their details.
+The responsive, no-JavaScript form defaults to the planned date, allows another
+recorded date and paginates the owner's same-type swims. Already assigned swims
+are omitted; suggestions reuse `Planned_Workout::completion_candidates`. No choice
+is preselected. The swimmer explicitly selects a recorded swim and confirms.
+Empty dates and cancellation perform no write.
+
+`PlanMatch` derives the owner from the real session, requires own-results/manage-own
+capabilities, exact Origin and a plan-specific WordPress nonce, and rejects field
+overrides. Keyed plan/structure/lock and selected-record revisions prevent stale
+confirmation. An owner-scoped MySQL/MariaDB advisory lock serializes competing
+standalone matching requests; it writes no business tables and is released in a
+finally block. Other WordPress interfaces do not participate in this lock; globally
+atomic matching across those interfaces would require an approved plugin change.
+
+All association writes call `Planned_Workout::associate_completed_workout`, retaining
+its owner/type and duplicate-match checks. Existing matches cannot be replaced or
+cleared from this surface. Matching marks the plan completed and causes the existing
+structured-store service to lock the linked prescription. Notes, prescription
+content, recorded swims and performances are not rewritten. The plugin's existing
+clear/delete paths preserve recorded prescription history. Calendar highlighting
+uses this owner's explicit associations even across different planned/recorded
+dates or views. No land activities, measurements, files or Garmin credentials are
+listed. Success returns to the matched plan and preserves calendar date/view.
+
+Synthetic service/HTTP/browser checks cover date browsing, pagination, no preselected
+choice, cancellation, stale and modified records, cross-owner/type rejection,
+duplicate matches, competing match locks, preserved notes/documents/history and
+completed/highlighted states in desktop and mobile layouts.
+
+## Events and race results
+
+Calendar events open the shared desktop/mobile dialog and have protected full-page
+fallback links. Add event, Edit event and Record race result use responsive forms
+that also work without JavaScript. Event name/date/time, distance, course, stroke
+and owned location choices reuse `Event::save`; historical dates remain supported.
+Race time (including milliseconds), placement and shared event notes use
+`Event::save_result`. Metadata edits leave results intact; result edits leave race
+metadata intact. Clearing an existing time/placement requires an explicit checkbox.
+No event-delete operation is introduced. Event start times use the plugin's minute
+precision; unchanged legacy second-precision times are not silently rounded.
+
+Reads require a real cookie and own-results access; event notes/results and all
+writes additionally require the plugin's `swimlog_manage_own_events` capability.
+Location selectors and names are owner-scoped and never serialize location notes
+or coordinates. Notes are the existing shared event notes field, not a new store.
+The detail endpoint requires a separate session nonce and is private/no-store.
+Foreign and missing IDs share the same 404. POST writes require exact Origin,
+operation/ID-specific nonces, scalar/size allowlists, canonical IDs, and a keyed
+row revision covering results and notes.…2997 tokens truncated…come SVG paths; gaps are independent
+paths. A null route emits no geometry, JSON, hidden coordinates, preloads or map
+requests. No tiles/provider receives routes. Route consent is independent: old
+swimlog_public_ows_routes authorizes swimming only; swimlog_public_routes covers
+supported sports. Cycling is deferred. Private calendar/measurement access is
+unchanged; a public land projection grants no private-calendar or mutation access.
+
+Every public response (including 404s) is private, no-store; public DTOs/geometry
+are never stored in app transients or persistent caches. Pages restored from browser
+back/forward caches reload policy and clear retained content. Upstream Apache,
+reverse proxy/CDN and WordPress page caches MUST bypass all application HTML,
+especially requests containing public_workout, and honor no-store. Static assets
+may be cached. Purge pre-existing HTML caches when deploying this feature or
+revoking content if any upstream cache previously ignored these directives.
+Third-party social previews, screenshots, copied static posts and existing WordPress
+media URLs cannot be recalled by dynamic revocation.
+
+Sharing never creates/publishes a post. Existing explicit WordPress draft creation
+requires its own capability/nonce and keeps the dynamic Swim Log block. Deletion
+uses Workout::delete, which owns canonical/provisional cleanup. Canonical visibility
+writes occur only in set_for_owner/adopt_standalone_preference. No plugin repository,
+main/release, server or SVN changes are performed by this app work.
+
+## Evaluation → Personal Bests
+
+The signed-in Evaluation menu opens the owner's private swimming Personal Bests
+at `/?screen=bests`. It uses the installed plugin's Records, Evaluator and
+Age_Group services for lifetime/current/historical age-group records, separate
+meters/yards courses, and progression. Running and walking do not generate swim
+performances; no land records or measurements are included. No public aggregate
+page is added. Record links open existing owner-protected workout details with
+keyboard and touch dismissal. Missing progression support fails gracefully while
+retaining the bests screen; the current plugin's `Records::history()` contains a
+`returnDatabase::read` typo requiring a separately approved plugin correction.
+
+The WordPress Tools dropdown and its duplicate PB link have been removed.
+Main Site links to the configured `wordpress_origin` root, without a hard-coded
+hostname. Explicit WordPress links for functions not yet ported (such as PDF
+training-plan import and post editing) remain available in their existing flows.
+Earlier menu descriptions above record historical implementation checkpoints.
+
+## Unlink recorded-workout associations
+
+Owner-only recorded workout details (including calendar/log pop-ups) now show
+separate confirmed Unlink planned workout and Unlink structured workout forms.
+The planned workout page provides the corresponding actions, including detaching
+its structured prescription after its recorded match has been removed. Both
+records remain intact. Native Planned_Workout::clear_completed_workout returns
+the plan to Planned; Planned_Structure_Link::detach preserves the immutable
+recorded-history marker. A historical prescription stays locked even after both
+associations are gone. Imported sources, performances, photos, sharing settings
+and the prescription document are not rewritten by this adapter.
+
+These operations require the actual cookie owner, results and workout-management
+capabilities, exact origin, operation-specific nonce, explicit confirmation and a
+fresh association HMAC. Competing standalone matches and structured edits use their existing owner locks;
+other plugin interfaces retain their native boundaries. GET never unlinks, and
+stale requests require reload/review. The installed plugin must expose
+for_completed_workout and preserve_recorded_lock (tested against plugin develop
+8aa564cc8935cd742a996815fdc92b8a37681656); older services fail closed. No plugin
+or schema modification is made by this standalone change.
+
+## Training Volume and planned-workout deletion
+
+Evaluation → Training Volume (`/?screen=volume`) is a private owner report using
+`Workout::stroke_volume_for_user()`. It matches the plugin's pool report: active,
+positive-distance pool lengths only; separate meter/yard courses; stroke,
+workout/length counts, native distance and active swim time; rolling 1–24 month
+period. The saved swimmer preference supplies the default (otherwise 3 months).
+Read-only filters do not change it. Rest, open water, running, walking and
+measurements never enter this report. The plugin's existing management capability
+is required. This page adds no public aggregate or separate calculations.
+
+Delete Planned Workout is available on unmatched plan details/pop-ups and eligible
+existing plan editors. A matched plan must first be unlinked. Deletion is a separate
+confirmed POST with owner/capability/origin/nonce checks, fresh association HMAC,
+and the existing match/structure owner locks. It uses native detach/delete services,
+keeps recorded workouts and structured prescriptions, and preserves recorded-history
+locks. It never deletes the underlying recorded workout. If deletion fails after a
+successful detach, the plan remains and the user must reload/review the current
+association state before retrying. No plugin/schema change or deployment is included.
+
+## Evaluation → Training Trends and Pool Analytics
+
+`/?screen=trends` calls `Training_Trends::for_user()` for current/previous rolling
+period comparisons, frequency, recorded-week/month summaries, pool/open-water
+breakdowns, and native course/stroke volume. Overall distance uses normalized
+meters; course/stroke tables retain native units. The bar chart is presentation
+of returned weekly values only: absent weeks are not filled or estimated. The
+plugin owns its rolling-average definition and moving-time/elapsed fallback.
+These reports do not infer physiological load, recovery, fitness or injury risk.
 
 `/?screen=pool` calls `Pool_Analytics::for_user()` for recorded active pool lengths.
 Course, pool length and stroke remain separate. Summary/monthly metrics include
