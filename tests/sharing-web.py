@@ -61,7 +61,9 @@ def master(enabled):
     data.update({'birthdate':'','calendar_first_day':'sunday','training_volume_months':'3','swim_course':'m','running':'km','walking':'km','cycling':'km','hiking':'km','indoor_rowing':'m','weight':'kg'})
     if enabled:data['public_results']='1'
     status,_,response=req('/?action=settings_write',data,cookie=f['cookie'])
-    if status!=303:raise AssertionError('Swimmer consent settings returned HTTP '+str(status)+': '+re.sub(r'\s+',' ',response)[:400])
+    if status!=303:
+        with open('/tmp/swimlog-http.log',encoding='utf-8',errors='replace') as log:diagnostics=' '.join(line.strip() for line in log if 'Swimlog standalone:' in line)
+        raise AssertionError('Swimmer consent settings returned HTTP '+str(status)+': '+re.sub(r'\s+',' ',response)[:400]+' '+diagnostics[-1200:])
 master(False)
 body=req('/?edit_workout='+str(id),cookie=f['cookie'])[2]
 check(re.search(r'name="make_public"[^>]*checked',body) is not None and 'blocks public viewing' in body)
