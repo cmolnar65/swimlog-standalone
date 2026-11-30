@@ -45,8 +45,8 @@ check(post('garmin_setup','measurement_sync',{'categories[]':['weight']})[0]==30
 status,_,body=req('/?screen=swimmer');check('Preferred swimming course unit' in body and 'Show the alternate unit in parentheses' in body)
 status,_,body=post('swimmer','swimmer_save',{'birthdate':'1965-01-02','calendar_first_day':'monday','training_volume_months':'6','swim_course':'yd','running':'mi','walking':'km','cycling':'mi','weight':'lb','show_secondary':'1'})
 if status!=303:
-    notice=re.search(r'<div class="notice notice-error"[^>]*>.*?<p>(.*?)</p>',body,re.S)
-    detail=html.unescape(re.sub(r'<[^>]+>','',notice.group(1)))[:240] if notice else 'no settings error notice'
+    notice=re.search(r'<p role="alert">(.*?)</p>',body,re.S)
+    detail=html.unescape(re.sub(r'<[^>]+>','',notice.group(1)))[:240] if notice else 'no settings error message'
     raise AssertionError('Swimmer settings save returned HTTP '+str(status)+': '+detail)
 body=req('/?screen=swimmer')[2]
 check(re.search(r'<option\b(?=[^>]*value="yd")(?=[^>]*selected)[^>]*>',body) is not None and re.search(r'<option\b(?=[^>]*value="mi")(?=[^>]*selected)[^>]*>',body) is not None)
