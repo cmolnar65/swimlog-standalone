@@ -265,6 +265,5 @@ try {
     header('Cache-Control: no-store');
     // Never log exception text containing cookie, grant or credentials.
     error_log('Swimlog standalone: '.get_class($error).' at '.basename($error->getFile()).':'.$error->getLine().'.');
-    if (getenv('SWIMLOG_SYNTHETIC_TEST')==='1') error_log('Swimlog standalone synthetic diagnostic: '.$error->getMessage());
     echo 'Swim Log is unavailable or the login request expired. Return to the home page and try again.';
 }

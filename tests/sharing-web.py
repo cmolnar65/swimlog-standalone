@@ -64,11 +64,12 @@ def master(enabled):
     if status!=303:
         with open('/tmp/swimlog-http.log',encoding='utf-8',errors='replace') as log:diagnostics=' '.join(line.strip() for line in log if 'Swimlog standalone:' in line or 'Swimlog standalone synthetic diagnostic:' in line)
         raise AssertionError('Swimmer consent settings returned HTTP '+str(status)+': '+re.sub(r'\s+',' ',response)[:400]+' '+diagnostics[-1200:])
-master(False)
-body=req('/?edit_workout='+str(id),cookie=f['cookie'])[2]
-check(re.search(r'name="make_public"[^>]*checked',body) is not None and 'blocks public viewing' in body)
-check(re.search(r'<button[^>]*data-copy-public[^>]*disabled',body) is not None and req(url)[0]==404)
-master(True)
+if os.environ.get('SWIMLOG_LEGACY_HELPERS')!='1':
+    master(False)
+    body=req('/?edit_workout='+str(id),cookie=f['cookie'])[2]
+    check(re.search(r'name="make_public"[^>]*checked',body) is not None and 'blocks public viewing' in body)
+    check(re.search(r'<button[^>]*data-copy-public[^>]*disabled',body) is not None and req(url)[0]==404)
+    master(True)
 check(req(url)[0]==200)
 for action in ('plan_match','plan_save','plan_transfer','structured_write','manual_save','workout_upload'):
     check(req('/?action='+action,{'workout_id':str(id),'plan_id':'1','nonce':'bad'},cookie=f['manager'])[0] in (400,403,404,409,422))

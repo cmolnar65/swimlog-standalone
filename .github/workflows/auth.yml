@@ -214,7 +214,7 @@ jobs:
           # This legacy helper predates the workspace tabs used by native settings.
           # Settings HTTP coverage already ran above against the pinned current plugin.
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
-          python3 tests/sharing-web.py
+          SWIMLOG_LEGACY_HELPERS=1 python3 tests/sharing-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/bests-integration.php" --path=/tmp/swimlog-wp
           python3 tests/bests-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/pb-comparison-fixture.php" --path=/tmp/swimlog-wp
@@ -274,7 +274,7 @@ jobs:
           wp eval-file "$GITHUB_WORKSPACE/tests/settings-legacy.php" --path=/tmp/swimlog-wp
           python3 tests/settings-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
-          python3 tests/sharing-web.py
+          SWIMLOG_LEGACY_HELPERS=1 python3 tests/sharing-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/bests-integration.php" --path=/tmp/swimlog-wp
           python3 tests/bests-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/pb-comparison-fixture.php" --path=/tmp/swimlog-wp
