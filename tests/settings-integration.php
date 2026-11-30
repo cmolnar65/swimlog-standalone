@@ -55,6 +55,6 @@ $hcView=I::view($owner);$check($hcView['health_connect_active']===true&&strpos(w
 $check(is_wp_error(I::submit($owner,$integrationInput('health_connect_revoke',array('user_id'=>(string)$owner)),'https://swimlog.example.test','https://swimlog.example.test')));
 $check(is_array(I::submit($owner,$integrationInput('health_connect_revoke'),'https://swimlog.example.test','https://swimlog.example.test'))&&I::view($owner)['health_connect_active']===false);
 $check(I::view($owner)['ihealth_allowed']===false);
-$user->add_cap('manage_options');$adminIntegrations=I::view($owner);$check($adminIntegrations['ihealth_allowed']===true&&is_array($adminIntegrations['ihealth_app'])&&!isset($adminIntegrations['ihealth_app']['client_secret']));$user->remove_cap('manage_options');
+$user->add_cap('manage_options');wp_set_current_user(0);wp_set_current_user($owner);$adminIntegrations=I::view($owner);$check($adminIntegrations['ihealth_allowed']===true&&is_array($adminIntegrations['ihealth_app'])&&!isset($adminIntegrations['ihealth_app']['client_secret']));$user->remove_cap('manage_options');wp_set_current_user(0);wp_set_current_user($owner);
 \SwimLogEvaluation\Plugin::set_garmin_sync_schedule($owner,false);\SwimLogEvaluation\Garmin_Measurement_Sync::configure(array());\SwimLogEvaluation\Garmin_History_Jobs::delete_owner($owner);
 echo 'Settings and Garmin integration passed: '.$checks." assertions.\n";
