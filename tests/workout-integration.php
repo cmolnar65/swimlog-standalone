@@ -22,7 +22,7 @@ detail_check(strpos($poolMarkup,'No timestamped heart-rate samples')!==false&&st
 require_once SWIMLOG_EVALUATION_DIR.'includes/class-heart-rate-zones.php';
 $zoneStarts=array(100,120,140,160,180);$boundarySamples=array();foreach(array(99,100,120,140,160,180,180)as$i=>$bpm)$boundarySamples[]=array('timestamp'=>1000+$i,'bpm'=>$bpm);
 $zoneResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($boundarySamples,$zoneStarts,6000);
-detail_check($zoneResult['below_zone_one_ms']===1000&&$zoneResult['coverage_ms']===5000&&array_column($zoneResult['zones'],'duration_ms')===array(1000,1000,1000,1000,1000));
+detail_check($zoneResult['below_zone_one_ms']===1000&&$zoneResult['coverage_ms']===6000&&array_column($zoneResult['zones'],'duration_ms')===array(1000,1000,1000,1000,1000));
 $noSamples=\SwimLogEvaluation\Heart_Rate_Zones::analyze(array(),$zoneStarts,60000);detail_check($noSamples['coverage_ms']===0&&$noSamples['sample_count']===0&&array_sum(array_column($noSamples['zones'],'duration_ms'))===0);
 $gapSamples=array(array('timestamp'=>1000,'bpm'=>120),array('timestamp'=>1020,'bpm'=>160));$gapResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($gapSamples,$zoneStarts,30000);detail_check($gapResult['coverage_ms']===0&&$gapResult['unmeasured_ms']===30000);
 $noHr=WD::load($owner,$ids['running']);detail_check(!is_wp_error($noHr)&&empty($noHr['heart_rate_zones']['available'])&&strpos($noHr['heart_rate_zones']['reason'],'No timestamped')!==false);if($oldZones===false)delete_user_meta($owner,'swimlog_heart_rate_zone_starts');else update_user_meta($owner,'swimlog_heart_rate_zone_starts',$oldZones);
