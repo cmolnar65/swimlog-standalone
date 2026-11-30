@@ -13,8 +13,12 @@ detail_check($pool['summary']['Total rest time']==='45.00' && $pool['summary']['
 detail_check($pool['timing']['rest_ms']===45000 && $pool['timing']['moving_ms']===1755000);
 $html=WD::render($pool);
 detail_check(strpos($html,'Lengths and rest')!==false && strpos($html,'Breaststroke')!==false && strpos($html,'★ Personal best')!==false);
+detail_check(strpos($html,'Import provenance and completeness')!==false&&$pool['diagnostics']['available']);
+detail_check(count($pool['diagnostics']['metrics'])===9&&count($pool['diagnostics']['counts'])===4);
+detail_check(in_array($pool['diagnostics']['metrics'][0]['status'],array('recorded','zero','missing'),true));
 detail_check(strpos($html,'<img src=x')===false && strpos($html,'&lt;img')!==false);
 detail_check(strpos($html,'PRIVATE_NOTES_CANARY')===false && strpos($html,'PRIVATE_RAW_CANARY')===false);
+$diagnosticJson=wp_json_encode($pool['diagnostics']);detail_check(strpos($diagnosticJson,'PRIVATE_NOTES_CANARY')===false&&strpos($diagnosticJson,'PRIVATE_RAW_CANARY')===false&&strpos($diagnosticJson,'device_model_value')===false);
 $timedRest=(object)array('sequence_no'=>999,'length_type'=>'active','distance_m'=>'0.000','elapsed_time_ms'=>90000,'stroke'=>'BR','stroke_count'=>8,'swolf_score'=>44);
 $before=serialize($timedRest);
 $restDetail=$pool; $restDetail['lengths']=array($timedRest);
@@ -78,6 +82,13 @@ detail_check(strpos(WD::render($walk),'No usable GPS route')!==false);
 foreach(array('cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row')as$type=>$label){$activity=WD::load($owner,$ids[$type]);detail_check(!is_wp_error($activity)&&$activity['label']===$label&&isset($activity['summary']['Environment'])&&strpos(WD::render($activity),'SWOLF')===false);}
 $open=WD::load($owner,$ids['open_water']); detail_check($open['type']==='open_water' && !empty($open['analytics']['splits']));
 detail_check(strpos(WD::render($open),'Open-water summary')!==false && strpos(WD::render($open),'Lengths and rest')===false);
+$garminState=array('pending'=>1,'access_token'=>'PRIVATE_SYNC_TOKEN','source_key'=>'SECRET_SOURCE_ID');
+update_user_meta($owner,'swimlog_garmin_sync_last_error','PRIVATE_SYNC_ERROR');update_user_meta($owner,'swimlog_garmin_sync_last_result',$garminState);
+require_once dirname(__DIR__).'/app/SyncHealth.php';$health=\SwimlogStandalone\SyncHealth::load($owner);detail_check(!is_wp_error($health)&&$health['available']&&count($health['cards'])===4);
+$healthJson=wp_json_encode($health);detail_check(strpos($healthJson,'PRIVATE_SYNC_TOKEN')===false&&strpos($healthJson,'SECRET_SOURCE_ID')===false&&strpos($healthJson,'PRIVATE_SYNC_ERROR')===false);
+$manager=wp_create_user('synthetic_sync_manager_'.wp_generate_password(8,false),wp_generate_password(28));$managerUser=new WP_User($manager);$managerUser->add_cap('swimlog_view_own_results');$managerUser->add_cap('swimlog_manage_own_workouts');$managerUser->add_cap('swimlog_manage_all_users');
+$oldSyncCookie=$_COOKIE[LOGGED_IN_COOKIE];$managerToken=WP_Session_Tokens::get_instance($manager)->create(time()+3600);$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie($manager,time()+3600,'logged_in',$managerToken);wp_set_current_user($manager);detail_check(is_wp_error(\SwimlogStandalone\SyncHealth::load($owner)));
+$_COOKIE[LOGGED_IN_COOKIE]=$oldSyncCookie;wp_set_current_user($owner);require_once ABSPATH.'wp-admin/includes/user.php';wp_delete_user($manager);
 $foreign=WD::load($owner,$ids['foreign']); $missing=WD::load($owner,99999999);
 detail_check(is_wp_error($foreign) && $foreign->get_error_message()===$missing->get_error_message() && $foreign->get_error_data()['status']===404);
 $user=get_user_by('id',$owner); $user->add_cap('swimlog_manage_all_users'); detail_check(is_wp_error(WD::load($owner,$ids['foreign']))); $user->remove_cap('swimlog_manage_all_users');

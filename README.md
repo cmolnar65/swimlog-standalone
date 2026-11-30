@@ -225,6 +225,27 @@ Log filters and totals, and workout details call the existing plugin services;
 unit choices come from the plugin's swimmer preferences. These activities stay out
 of swimming-only evaluations and goal progress.
 
+Workout details include **Import provenance and completeness**, a read-only view of
+the plugin's stored source records, field availability (`recorded`, `zero`, or
+`missing`), and bounded counts of saved laps, lengths, GPS points and Health Connect
+samples. Health Connect detail payloads are reduced to stored/not-stored, field
+availability and series counts. Source labels describe attached import records;
+they do not establish which provider measured each individual value. The view never
+contacts providers or infers why a field is missing. It is owner-only, including for
+accounts with manage-all access, and excludes source identifiers, hashes, filenames,
+raw payloads, notes, routes and heart-rate samples. If the installed plugin lacks
+the diagnostics service, workout details remain available with an unavailable notice.
+
+Settings → **Synchronization Health** shows the plugin's read-only owner summary for
+Garmin activities, Garmin measurements, iHealth measurements and Health Connect.
+Statuses distinguish disabled, not-yet-recorded, running, attention, healthy and
+old scheduled success. Last attempts, full successes, completed/partial scans,
+next scheduled time and bounded outcome counts are shown when available. Health
+Connect is app-pushed and is not judged by the WordPress cron interval. Viewing the
+page does not poll providers, retry jobs, change schedules or reauthorize accounts.
+The page uses only the current WordPress owner's service projection; credentials,
+raw errors, external IDs, measurements, GPS and heart-rate samples are excluded.
+
 Pool details also show total identified rest and calculated moving time (elapsed
 minus rest). Positive, complete rest-lap timing takes precedence; otherwise complete
 rest-length timing is used. Overlapping lap/length representations are never summed.

@@ -49,3 +49,4 @@
 @media(max-width:760px){.goal-forms{grid-template-columns:minmax(0,1fr)}.goal-card{padding:16px}.goal-heading{align-items:flex-start}.goal-status{font-size:.75rem}}
 .goal-status-block{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.goal-achieved-date{color:#24683e;font-size:.82rem;font-weight:650;text-align:right}
 .goal-form .goal-single-workout{display:flex;align-items:flex-start;gap:10px}.goal-form .goal-single-workout input{width:20px;min-width:20px;min-height:20px;margin-top:3px}.goal-form .goal-single-workout>span{display:grid;gap:4px}
+.sync-health-card{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:#f8fbfe}.sync-health-card h3{margin:0 0 8px}.sync-health-counts{display:flex;flex-wrap:wrap;gap:8px 18px;padding-left:20px}

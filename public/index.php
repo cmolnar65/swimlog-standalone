@@ -136,7 +136,7 @@ try {
     $signedIn = $owner > 0 && (isset($eventForm)||isset($planForm)||isset($planActionForm)||isset($planMatchForm)||!isset($_GET['login_error']));
     if ($signedIn) {
         $screen=(isset($eventForm)||isset($planForm)||isset($planActionForm)||isset($planMatchForm))?'calendar':($_GET['screen']??'calendar');
-        if (!is_string($screen)||!in_array($screen,array('calendar','log','events','bests','volume','trends','pool','readiness','compare','compare_bests','pace','repeats','efficiency','plan_evaluation','balance','goals'),true)) { http_response_code(400); exit('Unknown screen.'); }
+        if (!is_string($screen)||!in_array($screen,array('calendar','log','events','bests','volume','trends','pool','readiness','compare','compare_bests','pace','repeats','efficiency','plan_evaluation','balance','goals','sync_health'),true)) { http_response_code(400); exit('Unknown screen.'); }
         $intents=array('plan','workout','edit_plan','plan_action','match_plan','event','edit_event','event_result');$intentCount=0;
         foreach($intents as$key)if(isset($_GET[$key]))++$intentCount;
         if($intentCount>1) { http_response_code(400); exit('Choose one calendar action.'); }
@@ -144,6 +144,10 @@ try {
         require_once dirname(__DIR__).'/app/CalendarView.php';
         if (isset($eventForm)) {
             $returnUrl=$eventForm['context']['url'];
+        } elseif($screen==='sync_health') {
+            require_once dirname(__DIR__).'/app/SyncHealth.php';$syncHealth=\SwimlogStandalone\SyncHealth::load($owner);
+            if(is_wp_error($syncHealth)){http_response_code((int)($syncHealth->get_error_data()['status']??403));exit(esc_html($syncHealth->get_error_message()));}
+            $returnUrl='/?screen=sync_health';
         } elseif (isset($planMatchForm)) {
             $returnUrl=$planMatchForm['context']['url'];
         } elseif (isset($planActionForm)) {

@@ -87,6 +87,11 @@ check(status == 200 and 'Welcome,' in body and '&lt;script&gt;' in body and '<sc
 status, headers, goals_body = request(app, '/?screen=goals', cookie=main_cookie)
 check(status == 200 and 'Goals' in goals_body and 'Set Goal' in goals_body and 'List Goals' in goals_body)
 check('goal_save' in goals_body and 'target_distance' in goals_body)
+status, headers, health_body = request(app, '/?screen=sync_health', cookie=main_cookie)
+check(status == 200 and 'no-store' in headers['Cache-Control'] and 'Synchronization Health' in health_body)
+check('Garmin activities' in health_body and 'Garmin measurements' in health_body and 'iHealth measurements' in health_body and 'Health Connect' in health_body)
+check('PRIVATE_SYNC_TOKEN' not in health_body and 'SECRET_SOURCE_ID' not in health_body and 'PRIVATE_SYNC_ERROR' not in health_body)
+check(request(app, '/?screen=sync_health', cookie=fixture['name']+'='+fixture['other'])[0] == 403)
 check(request(app, cookie=fixture['name'] + '=' + fixture['other'])[0] == 403)
 detail_nonce = re.search(r'data-detail-nonce="([^"]+)"', body)[1]
 ids = fixture['workouts']
@@ -95,6 +100,7 @@ status, headers, body = request(app, '/?action=workout_detail&id='+str(ids['pool
 check(status == 200 and 'no-store' in headers['Cache-Control'])
 payload = json.loads(body)
 check('Lengths and rest' in payload['html'] and 'PRIVATE_RAW_CANARY' not in body and 'PRIVATE_NOTES_CANARY' not in body)
+check('Import provenance and completeness' in payload['html'] and 'Normalized summary fields' in payload['html'])
 check(request(app, '/?action=workout_detail&id='+str(ids['pool']), extra=extra)[0] == 401)
 check(request(app, '/?action=workout_detail&id='+str(ids['pool']), cookie=main_cookie)[0] == 403)
 check(request(app, '/?action=workout_detail&id='+str(ids['pool']), cookie=fixture['name']+'='+fixture['other'], extra=extra)[0] == 403)

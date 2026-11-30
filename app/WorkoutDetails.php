@@ -51,7 +51,9 @@ final class WorkoutDetails {
         }
         require_once __DIR__.'/WorkoutAssociations.php';
         $association=current_user_can('swimlog_manage_own_workouts')?WorkoutAssociations::forWorkout($owner,(int)$id):null;
-        return array('association'=>$association,'id'=>(int)$id,'type'=>$type,'label'=>$labels[$type],'summary'=>$summary,'timing'=>$timing,'laps'=>$laps,'lengths'=>$lengths,'route'=>$route,'performances'=>$type==='pool'?Workout::performances((int)$id,$owner):array(),'analytics'=>$type==='open_water'?Workout::open_water_analytics((int)$id,$owner):array());
+        require_once __DIR__.'/ImportDiagnostics.php';
+        $diagnostics=ImportDiagnostics::load($owner,(int)$id);if(is_wp_error($diagnostics))return $diagnostics;
+        return array('association'=>$association,'id'=>(int)$id,'type'=>$type,'label'=>$labels[$type],'summary'=>$summary,'timing'=>$timing,'laps'=>$laps,'lengths'=>$lengths,'route'=>$route,'performances'=>$type==='pool'?Workout::performances((int)$id,$owner):array(),'analytics'=>$type==='open_water'?Workout::open_water_analytics((int)$id,$owner):array(),'diagnostics'=>$diagnostics);
     }
     /** Display-only pool estimate. Laps and lengths overlap, so never add both. */
     public static function poolTiming($elapsed,$laps,$lengths) {
