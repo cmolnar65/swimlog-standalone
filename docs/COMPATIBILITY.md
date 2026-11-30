@@ -5,11 +5,14 @@
 Standalone CI checks integration against the WordPress plugin at:
 
 - Repository: `cmolnar65/swim-log-evaluation`
-- Immutable commit: `96cd68dd7b8f7dfb7e00e56c0f979e5451fad104`
+- Immutable commit: `e525e042f0855b665dfd50479147a5c17ea5ced6`
 - Plugin version: `1.6-dev`
 - Plugin database schema: `2.2`
 
-The workflow pins this exact commit in `.github/workflows/auth.yml`. Update the
+The workflow pins this exact commit in `.github/workflows/auth.yml`. This commit
+is one synthetic-fixture correction beyond the previously reviewed `96cd68d`
+baseline; it changes no plugin runtime code. The verified standalone capability
+comparison is recorded in [the parity inventory](PARITY.md). Update the
 checkpoint only after reviewing the plugin services and contracts used by the
 standalone, updating or adding synthetic integration coverage, and passing the
 standalone compatibility checks. Do not pin a moving branch name.
