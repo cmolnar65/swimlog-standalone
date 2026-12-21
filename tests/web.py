@@ -87,6 +87,11 @@ check(status == 200 and 'Welcome,' in body and '&lt;script&gt;' in body and '<sc
 status, headers, goals_body = request(app, '/?screen=goals', cookie=main_cookie)
 check(status == 200 and 'Goals' in goals_body and 'Set Goal' in goals_body and 'List Goals' in goals_body)
 check('goal_save' in goals_body and 'target_distance' in goals_body)
+status, headers, health_body = request(app, '/?screen=sync_health', cookie=main_cookie)
+check(status == 200 and 'no-store' in headers['Cache-Control'] and 'Synchronization Health' in health_body)
+check('Garmin activities' in health_body and 'Garmin measurements' in health_body and 'iHealth measurements' in health_body and 'Health Connect' in health_body)
+check('PRIVATE_SYNC_TOKEN' not in health_body and 'SECRET_SOURCE_ID' not in health_body and 'PRIVATE_SYNC_ERROR' not in health_body)
+check(request(app, '/?screen=sync_health', cookie=fixture['name']+'='+fixture['other'])[0] == 403)
 check(request(app, cookie=fixture['name'] + '=' + fixture['other'])[0] == 403)
 detail_nonce = re.search(r'data-detail-nonce="([^"]+)"', body)[1]
 ids = fixture['workouts']
@@ -95,6 +100,7 @@ status, headers, body = request(app, '/?action=workout_detail&id='+str(ids['pool
 check(status == 200 and 'no-store' in headers['Cache-Control'])
 payload = json.loads(body)
 check('Lengths and rest' in payload['html'] and 'PRIVATE_RAW_CANARY' not in body and 'PRIVATE_NOTES_CANARY' not in body)
+check('Import provenance and completeness' in payload['html'] and 'Normalized summary fields' in payload['html'])
 check(request(app, '/?action=workout_detail&id='+str(ids['pool']), extra=extra)[0] == 401)
 check(request(app, '/?action=workout_detail&id='+str(ids['pool']), cookie=main_cookie)[0] == 403)
 check(request(app, '/?action=workout_detail&id='+str(ids['pool']), cookie=fixture['name']+'='+fixture['other'], extra=extra)[0] == 403)
@@ -106,7 +112,7 @@ check(request(app, '/?action=workout_detail&id='+str(ids['pool']), {}, cookie=ma
 status, headers, fallback = request(app, '/?workout='+str(ids['pool'])+'&date=2026-10-30&view=week', cookie=main_cookie)
 check(status == 200 and 'Back to calendar' in fallback and 'date=2026-10-30&view=week' in html.unescape(fallback))
 status, headers, log_body = request(app, '/?screen=log', cookie=main_cookie)
-check(status == 200 and 'no-store' in headers['Cache-Control'] and '31 matching workouts' in log_body)
+check(status == 200 and 'no-store' in headers['Cache-Control'] and '34 matching workouts' in log_body)
 check('10,841.44 m' in log_body and 'PRIVATE_LOG_CANARY' not in log_body and 'PRIVATE_NOTES_CANARY' not in log_body)
 check('data-log-row="'+str(ids['foreign'])+'"' not in log_body)
 check('data-log-row' not in request(app, '/?screen=log')[2])
@@ -119,6 +125,9 @@ status, headers, fallback = request(app, '/?screen=log&from=1900-01-01&to=2199-1
 check(status == 200 and 'Back to workout log' in fallback and 'screen=log&from=1900-01-01&to=2199-12-31&type=pool&log_page=2' in html.unescape(fallback))
 check(request(app, '/?screen=unknown', cookie=main_cookie)[0] == 400)
 status, headers, calendar_body = request(app, cookie=main_cookie)
+check(status == 200 and 'Cycling' in calendar_body and 'Hike' in calendar_body and 'Indoor row' in calendar_body)
+status, headers, cycle_log = request(app, '/?screen=log&type=cycling', cookie=main_cookie)
+check(status == 200 and 'Cycling' in cycle_log and '12.00 km' in cycle_log)
 plan_nonce = re.search(r'data-plan-nonce="([^\"]+)"', calendar_body)[1]
 plans = fixture['plans']
 plan_extra = {'X-Swimlog-Nonce':plan_nonce}

@@ -13,8 +13,8 @@ final class WorkoutEditor {
         $ready=WorkoutEntry::ready($owner,'manual');if(is_wp_error($ready))return $ready;
         if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,17}$/D',$id)||(float)$id>PHP_INT_MAX)return self::error('Choose a valid workout.',400);
         $w=Workout::get_for_user((int)$id,$owner);
-        if(!$w||!in_array($w->workout_type,array('pool','open_water','running','walking'),true))return self::error('Workout not found.',404);
-        if(in_array($w->workout_type,array('running','walking'),true)&&!\SwimLogEvaluation\Land_Activity::authorized($owner))return self::error('Workout not found.',404);
+        if(!$w||!in_array($w->workout_type,array('pool','open_water','running','walking','cycling','hiking','indoor_rowing'),true))return self::error('Workout not found.',404);
+        if(in_array($w->workout_type,array('running','walking','cycling','hiking','indoor_rowing'),true)&&!\SwimLogEvaluation\Land_Activity::authorized($owner))return self::error('Workout not found.',404);
         $photos=Workout::photos((int)$id,$owner);$visibility=Sharing::ownerState($id);
         $revision=hash_hmac('sha256',serialize(array($w,$photos,is_wp_error($visibility)?'sharing_unavailable':$visibility,Workout::imports((int)$id,$owner))),wp_salt('nonce'));
         return array('workout'=>$w,'photos'=>$photos,'visibility'=>$visibility,'revision'=>$revision);

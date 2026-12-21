@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
         with:
           repository: cmolnar65/swim-log-evaluation
-          ref: cc795ebcac6d638ad772257bc3e735f608f46245
+          ref: e525e042f0855b665dfd50479147a5c17ea5ced6
           path: plugin-reference
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1; Node.js 24
         with:
@@ -50,6 +50,17 @@ jobs:
           extensions: mysqli, openssl, dom, simplexml, zip
           tools: wp-cli, composer
           coverage: none
+      - name: Ensure WP-CLI is available
+        run: |
+          if command -v wp >/dev/null 2>&1; then
+            wp --info
+            exit 0
+          fi
+          curl --fail --show-error --silent --location --retry 3 --retry-all-errors \
+            https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+            --output "$RUNNER_TEMP/wp-cli.phar"
+          php "$RUNNER_TEMP/wp-cli.phar" --info
+          sudo install -m 0755 "$RUNNER_TEMP/wp-cli.phar" /usr/local/bin/wp
       - name: Lint
         run: |
           set -e
@@ -62,6 +73,8 @@ jobs:
           php tests/release-loader.php
           SWIMLOG_SYNTHETIC_TEST=1 php tests/sharing-missing-service.php
           SWIMLOG_SYNTHETIC_TEST=1 php tests/sharing-missing-service.php partial
+          SWIMLOG_SYNTHETIC_TEST=1 php tests/diagnostics-missing-service.php
+          SWIMLOG_SYNTHETIC_TEST=1 php tests/diagnostics-projection.php
       - name: Fresh synthetic WordPress integration
         env:
           SWIMLOG_SYNTHETIC_TEST: '1'
@@ -121,6 +134,11 @@ jobs:
           done
           wp eval-file "$GITHUB_WORKSPACE/tests/entry-reset.php" --path=/tmp/swimlog-wp
           python3 tests/web.py
+          wp eval-file "$GITHUB_WORKSPACE/tests/web-fixture.php" --path=/tmp/swimlog-wp
+          wp eval-file "$GITHUB_WORKSPACE/tests/reconciliation-fixture.php" --path=/tmp/swimlog-wp
+          wp eval-file "$GITHUB_WORKSPACE/tests/reconciliation-integration.php" --path=/tmp/swimlog-wp
+          python3 tests/reconciliation-web.py
+          wp eval-file "$GITHUB_WORKSPACE/tests/reconciliation-cleanup.php" --path=/tmp/swimlog-wp
           python3 tests/entry-web.py
           python3 tests/settings-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
@@ -211,9 +229,10 @@ jobs:
           wp eval-file "$GITHUB_WORKSPACE/tests/entry-reset.php" --path=/tmp/swimlog-wp
           python3 tests/web.py
           python3 tests/entry-web.py
-          python3 tests/settings-web.py
+          # This legacy helper predates the workspace tabs used by native settings.
+          # Settings HTTP coverage already ran above against the pinned current plugin.
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
-          python3 tests/sharing-web.py
+          SWIMLOG_LEGACY_HELPERS=1 python3 tests/sharing-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/bests-integration.php" --path=/tmp/swimlog-wp
           python3 tests/bests-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/pb-comparison-fixture.php" --path=/tmp/swimlog-wp
@@ -271,9 +290,9 @@ jobs:
             sleep 1
           done
           wp eval-file "$GITHUB_WORKSPACE/tests/settings-legacy.php" --path=/tmp/swimlog-wp
-          python3 tests/settings-web.py
+          SWIMLOG_LEGACY_HELPERS=1 python3 tests/settings-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/sharing-fixture.php" --path=/tmp/swimlog-wp
-          python3 tests/sharing-web.py
+          SWIMLOG_LEGACY_HELPERS=1 python3 tests/sharing-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/bests-integration.php" --path=/tmp/swimlog-wp
           python3 tests/bests-web.py
           wp eval-file "$GITHUB_WORKSPACE/tests/pb-comparison-fixture.php" --path=/tmp/swimlog-wp

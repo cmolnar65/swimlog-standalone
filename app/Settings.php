@@ -8,7 +8,7 @@ use SwimLogEvaluation\Importer;
 final class Settings {
     const VERIFIED_KEY='standalone_garmin_verified_credential';
     const PREFS=array('birthdate','calendar_first_day','training_volume_months','public_results','public_ows_routes','rest_api_access');
-    const UNIT_PREFS=array('swim_course','running','walking','cycling','weight','show_secondary');
+    const UNIT_PREFS=array('swim_course','running','walking','cycling','hiking','indoor_rowing','weight','show_secondary');
     const LOCATION=array('name','pool_length','pool_unit','latitude','longitude','notes');
     public static function error($text,$status=422){return new \WP_Error('standalone_settings',$text,array('status'=>$status));}
     public static function ready($owner){
@@ -43,7 +43,7 @@ final class Settings {
         return self::verified($owner)?true:self::error('Verification could not be confirmed. Test the connection again.',503);
     }
     public static function preferences($owner){$v=array();foreach(self::PREFS as$key)$v[$key]=(string)get_user_meta($owner,'swimlog_'.$key,true);if($v['public_results']==='')$v['public_results']=(string)get_option('swimlog_public_results_default','0');if(!in_array($v['calendar_first_day'],array('saturday','sunday','monday'),true))$v['calendar_first_day']='sunday';if((int)$v['training_volume_months']<1||(int)$v['training_volume_months']>24)$v['training_volume_months']='3';$units=self::unitPreferences($owner);if(is_array($units))$v=array_merge($v,$units);return $v;}
-    public static function activities($owner){$choices=array('lap_swimming'=>'Pool swims','open_water_swimming'=>'Open-water swims');if(\SwimLogEvaluation\Land_Activity::authorized($owner)&&\SwimLogEvaluation\Land_Activity::enabled())$choices+=array('running'=>'Running','walking'=>'Walking');return $choices;}
+    public static function activities($owner){$choices=array('lap_swimming'=>'Pool swims','open_water_swimming'=>'Open-water swims');if(\SwimLogEvaluation\Land_Activity::authorized($owner)&&\SwimLogEvaluation\Land_Activity::enabled())$choices+=array('running'=>'Running','walking'=>'Walking','cycling'=>'Cycling','hiking'=>'Hiking','indoor_rowing'=>'Indoor rowing');return $choices;}
     public static function measurements(){return array('weight'=>'Weight','body_composition'=>'Body composition (BMI only)','spo2'=>'SpO2 provider summaries');}
     public static function location($owner,$id){if($id==='new')return null;if(!is_string($id)||!preg_match('/^[1-9][0-9]{0,17}$/D',$id)||(float)$id>PHP_INT_MAX)return self::error('Choose a valid location.');$row=Location::get_for_user((int)$id,$owner);return $row?:self::error('Location not found.',404);}
     public static function revision($owner,$screen,$id='new'){
@@ -63,7 +63,7 @@ final class Settings {
         $swimmerFields=self::unitService()?array_merge(self::PREFS,self::UNIT_PREFS):self::PREFS;
         $extra=array('swimmer_save'=>$swimmerFields,'location_save'=>array_merge(self::LOCATION,array('location_id')),'location_delete'=>array('location_id','confirm_delete'),'key_save'=>array('api_key'),'key_remove'=>array('confirm_remove'),'key_test'=>array(),'activity_sync'=>array('enabled','types'),'measurement_sync'=>array('categories'))[$op];
         if(array_diff(array_keys($input),array_merge(array('operation','nonce','revision'),$extra)))return self::error('This form cannot change ownership or unrelated settings.');
-        foreach($input as$key=>$value){if(in_array($key,array('types','categories'),true)){if(!is_array($value)||count($value)>4)return self::error('Choose supported synchronization categories.');foreach($value as$v)if(!is_string($v))return self::error('Invalid synchronization selection.');}elseif(!is_string($value)||strlen($value)>12000)return self::error('Invalid settings field.');}
+        foreach($input as$key=>$value){if(in_array($key,array('types','categories'),true)){$max=$key==='types'?7:3;if(!is_array($value)||count($value)>$max)return self::error('Choose supported synchronization categories.');foreach($value as$v)if(!is_string($v))return self::error('Invalid synchronization selection.');}elseif(!is_string($value)||strlen($value)>12000)return self::error('Invalid settings field.');}
         $lock=Importer::owner_lock($owner);if(is_wp_error($lock))return self::error('Another owner operation is running. Retry shortly.',409);
         try {
             $revision=self::revision($owner,$screen,$id);if(is_wp_error($revision))return $revision;
@@ -73,7 +73,7 @@ final class Settings {
                 foreach(array('birthdate','calendar_first_day','training_volume_months')as$key)if(!isset($input[$key]))return self::error('A swimmer configuration field is missing.');
                 foreach(array('public_results','public_ows_routes','rest_api_access')as$key)if(isset($input[$key])&&$input[$key]!=='1')return self::error('Choose valid privacy settings.');
                 $unitService=self::unitService();$cleanUnits=false;
-                if($unitService){foreach(array_diff(self::UNIT_PREFS,array('show_secondary'))as$key)if(!isset($input[$key]))return self::error('A unit preference is missing.');$unitInput=array_intersect_key($input,array_flip(self::UNIT_PREFS));if(!isset($unitInput['show_secondary']))$unitInput['show_secondary']='0';$cleanUnits=$unitService::sanitize($unitInput);if(is_wp_error($cleanUnits))return self::error('Choose valid unit preferences.');}
+                if($unitService){foreach(array_diff(self::UNIT_PREFS,array('show_secondary'))as$key)if(!isset($input[$key]))return self::error('A unit preference is missing.');$storedUnits=$unitService::get($owner);if(!is_array($storedUnits))return self::error('Saved unit preferences could not be read.',503);$unitInput=array_merge($storedUnits,array_intersect_key($input,array_flip(self::UNIT_PREFS)));if(!isset($input['show_secondary']))$unitInput['show_secondary']='0';$cleanUnits=$unitService::sanitize($unitInput);if(is_wp_error($cleanUnits))return self::error('Choose valid unit preferences.');}
                 require_once SWIMLOG_EVALUATION_DIR.'admin/class-admin-ui.php';require_once SWIMLOG_EVALUATION_DIR.'admin/class-admin-settings.php';require_once ABSPATH.'wp-admin/includes/template.php';
                 // The plugin owns preference validation and persistence; suppress its admin presentation.
                 $post=$_POST;$request=$_REQUEST;$level=ob_get_level();

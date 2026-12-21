@@ -7,7 +7,7 @@ $other->add_cap('swimlog_view_own_results', false);
 if (!get_user_meta($owner->ID, 'standalone_calendar_fixture', true)) {
     global $wpdb;
     $now = current_time('mysql'); $day = wp_date('Y-m-d');
-    foreach (array(array($owner->ID,'pool',2000),array($owner->ID,'running',3000),array($owner->ID,'walking',null),array($other->ID,'pool',7777)) as $record) {
+    foreach (array(array($owner->ID,'pool',2000),array($owner->ID,'running',3000),array($owner->ID,'walking',null),array($owner->ID,'cycling',12000),array($owner->ID,'hiking',5000),array($owner->ID,'indoor_rowing',2000),array($other->ID,'pool',7777)) as $record) {
         $ok = \SwimLogEvaluation\Database::write('insert', \SwimLogEvaluation\Database::table('workouts'), array('user_id'=>$record[0],'workout_type'=>$record[1],'workout_start'=>$day.' 08:00:00','total_distance_m'=>$record[2],'elapsed_time_ms'=>1800000,'notes'=>'PRIVATE_NOTES_CANARY','created_at'=>$now,'updated_at'=>$now));
         if (!$ok) throw new RuntimeException('Synthetic workout setup failed.');
     }
@@ -26,7 +26,7 @@ if (!get_user_meta($owner->ID,'standalone_detail_fixture',true)) {
     $now=current_time('mysql'); $day=wp_date('Y-m-d');
     $workouts=\SwimLogEvaluation\Database::table('workouts');
     $ids=array();
-    foreach(array('pool','running','walking') as $type) $ids[$type]=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM $workouts WHERE user_id=%d AND workout_type=%s ORDER BY id LIMIT 1",$owner->ID,$type));
+    foreach(array('pool','running','walking','cycling','hiking','indoor_rowing') as $type) $ids[$type]=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM $workouts WHERE user_id=%d AND workout_type=%s ORDER BY id LIMIT 1",$owner->ID,$type));
     $ids['foreign']=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM $workouts WHERE user_id=%d ORDER BY id LIMIT 1",$other->ID));
     \SwimLogEvaluation\Database::write('insert',$workouts,array('user_id'=>$owner->ID,'workout_type'=>'open_water','workout_start'=>$day.' 09:00:00','total_distance_m'=>2500,'elapsed_time_ms'=>1800000,'notes'=>'PRIVATE_NOTES_CANARY','created_at'=>$now,'updated_at'=>$now));
     $ids['open_water']=(int)$wpdb->insert_id;
@@ -40,6 +40,13 @@ if (!get_user_meta($owner->ID,'standalone_detail_fixture',true)) {
     \SwimLogEvaluation\Database::write('insert',\SwimLogEvaluation\Database::table('performances'),array('user_id'=>$owner->ID,'workout_id'=>$ids['pool'],'distance_value'=>200,'course_unit'=>'m','stroke'=>'BR','duration_ms'=>180000,'is_personal_best'=>1,'evaluation_version'=>'synthetic-test','achieved_at'=>$day.' 08:00:00','created_at'=>$now));
     foreach(array('running','open_water') as $type) {
         foreach(array(1,2,3,4,5) as $sequence) \SwimLogEvaluation\Database::write('insert',\SwimLogEvaluation\Database::table('trackpoints'),array('workout_id'=>$ids[$type],'sequence_no'=>$sequence,'recorded_at'=>$day.' 09:0'.($sequence-1).':00','latitude'=>$sequence===3?null:10+$sequence/1000,'longitude'=>$sequence===3?null:20+$sequence/1000,'distance_m'=>($sequence-1)*625,'created_at'=>$now));
+    }
+    foreach(array('pool','open_water','running','walking','cycling','hiking','indoor_rowing') as $type) {
+        $start=$type==='open_water'?'09:00:00':'08:00:00';
+        foreach(array(0=>100,6=>120) as $seconds=>$bpm) {
+            $recorded=(new DateTimeImmutable($day.' '.$start,wp_timezone()))->modify('+'.$seconds.' seconds')->format('Y-m-d H:i:s');
+            \SwimLogEvaluation\Database::write('insert',\SwimLogEvaluation\Database::table('trackpoints'),array('workout_id'=>$ids[$type],'sequence_no'=>100+$seconds,'recorded_at'=>$recorded,'latitude'=>null,'longitude'=>null,'heart_rate'=>$bpm,'created_at'=>$now));
+        }
     }
     update_user_meta($owner->ID,'standalone_detail_fixture',$ids);
 }

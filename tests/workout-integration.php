@@ -4,17 +4,34 @@ require_once dirname(__DIR__).'/app/Auth.php'; require_once dirname(__DIR__).'/a
 use SwimlogStandalone\WorkoutDetails as WD;
 $fixture=json_decode(file_get_contents(getenv('SWIMLOG_WEB_FIXTURE')),true);
 $_COOKIE[LOGGED_IN_COOKIE]=$fixture['cookie']; $owner=(int)wp_validate_auth_cookie($fixture['cookie'],'logged_in'); wp_set_current_user($owner);
-$ids=get_user_meta($owner,'standalone_detail_fixture',true); $GLOBALS['detail_checks']=0;
+$ids=get_user_meta($owner,'standalone_detail_fixture',true); $GLOBALS['detail_checks']=0;$oldZones=get_user_meta($owner,'swimlog_heart_rate_zone_starts',true);update_user_meta($owner,'swimlog_heart_rate_zone_starts',array(100,120,140,160,180));
 function detail_check($value) { ++$GLOBALS['detail_checks']; if(!$value)throw new RuntimeException('Workout detail assertion '.$GLOBALS['detail_checks'].' failed.'); }
 $pool=WD::load($owner,$ids['pool']); detail_check(!is_wp_error($pool));
+update_user_meta($owner,'swimlog_heart_rate_zone_starts',array(180,160,140,120,100));$noThresholds=WD::load($owner,$ids['pool']);detail_check(!is_wp_error($noThresholds)&&strpos($noThresholds['heart_rate_zones']['reason'],'Set all five')!==false);update_user_meta($owner,'swimlog_heart_rate_zone_starts',array(100,120,140,160,180));
 detail_check(count($pool['laps'])===5 && count($pool['lengths'])===81);
 detail_check($pool['summary']['Average SWOLF']==='35.00' && $pool['summary']['Recorded moving time']==='—');
 detail_check($pool['summary']['Total rest time']==='45.00' && $pool['summary']['Calculated moving time']==='29:15.00');
 detail_check($pool['timing']['rest_ms']===45000 && $pool['timing']['moving_ms']===1755000);
 $html=WD::render($pool);
 detail_check(strpos($html,'Lengths and rest')!==false && strpos($html,'Breaststroke')!==false && strpos($html,'★ Personal best')!==false);
+detail_check(strpos($html,'Import provenance and completeness')!==false&&$pool['diagnostics']['available']);
+detail_check(count($pool['diagnostics']['metrics'])===9&&count($pool['diagnostics']['counts'])===4);
+detail_check(count($pool['intervals'])===2&&$pool['intervals'][0]['kind']==='interval'&&$pool['intervals'][0]['distance']===2000.0&&$pool['intervals'][1]['kind']==='rest');
+$poolMarkup=WD::render($pool);detail_check(strpos($poolMarkup,'Swim intervals')!==false&&strpos($poolMarkup,'Interval 1')!==false&&strpos($poolMarkup,'Heart-Rate Zones')!==false);
+detail_check(strpos($poolMarkup,'No timestamped heart-rate samples')===false&&strpos($poolMarkup,'PRIVATE_RAW_CANARY')===false);
+require_once SWIMLOG_EVALUATION_DIR.'includes/class-heart-rate-zones.php';
+$zoneStarts=array(100,120,140,160,180);$boundarySamples=array();foreach(array(99,100,120,140,160,180,180)as$i=>$bpm)$boundarySamples[]=array('timestamp'=>1000+$i,'bpm'=>$bpm);
+$zoneResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($boundarySamples,$zoneStarts,6000);
+detail_check($zoneResult['below_zone_one_ms']===1000&&$zoneResult['coverage_ms']===6000&&array_column($zoneResult['zones'],'duration_ms')===array(1000,1000,1000,1000,1000));
+$noSamples=\SwimLogEvaluation\Heart_Rate_Zones::analyze(array(),$zoneStarts,60000);detail_check($noSamples['coverage_ms']===0&&$noSamples['sample_count']===0&&array_sum(array_column($noSamples['zones'],'duration_ms'))===0);
+$gapSamples=array(array('timestamp'=>1000,'bpm'=>120),array('timestamp'=>1020,'bpm'=>160));$gapResult=\SwimLogEvaluation\Heart_Rate_Zones::analyze($gapSamples,$zoneStarts,30000);detail_check($gapResult['coverage_ms']===0&&$gapResult['unmeasured_ms']===30000);
+foreach(array('pool','open_water','running','walking','cycling','hiking','indoor_rowing') as $type){$withHr=WD::load($owner,$ids[$type]);detail_check(!is_wp_error($withHr)&&!empty($withHr['heart_rate_zones']['available'])&&$withHr['heart_rate_zones']['coverage_ms']===6000);}
+if($oldZones===false)delete_user_meta($owner,'swimlog_heart_rate_zone_starts');else update_user_meta($owner,'swimlog_heart_rate_zone_starts',$oldZones);
+$workoutTable=\SwimLogEvaluation\Database::table('workouts');\SwimLogEvaluation\Database::write('update',$workoutTable,array('pool_length_unit'=>'yd'),array('id'=>$ids['pool']));$yardIntervals=WD::load($owner,$ids['pool']);detail_check($yardIntervals['intervals'][0]['course_unit']==='yd'&&abs($yardIntervals['intervals'][0]['distance']-(2000/0.9144))<0.01);\SwimLogEvaluation\Database::write('update',$workoutTable,array('pool_length_unit'=>'m'),array('id'=>$ids['pool']));
+detail_check(in_array($pool['diagnostics']['metrics'][0]['status'],array('recorded','zero','missing'),true));
 detail_check(strpos($html,'<img src=x')===false && strpos($html,'&lt;img')!==false);
 detail_check(strpos($html,'PRIVATE_NOTES_CANARY')===false && strpos($html,'PRIVATE_RAW_CANARY')===false);
+$diagnosticJson=wp_json_encode($pool['diagnostics']);detail_check(strpos($diagnosticJson,'PRIVATE_NOTES_CANARY')===false&&strpos($diagnosticJson,'PRIVATE_RAW_CANARY')===false&&strpos($diagnosticJson,'device_model_value')===false);
 $timedRest=(object)array('sequence_no'=>999,'length_type'=>'active','distance_m'=>'0.000','elapsed_time_ms'=>90000,'stroke'=>'BR','stroke_count'=>8,'swolf_score'=>44);
 $before=serialize($timedRest);
 $restDetail=$pool; $restDetail['lengths']=array($timedRest);
@@ -66,7 +83,7 @@ detail_check($recorded['summary']['Recorded moving time']==='28:20.00'&&$recorde
 detail_check((int)\SwimLogEvaluation\Workout::get_for_user($ids['pool'],$owner)->moving_time_ms===1700000);
 \SwimLogEvaluation\Database::write('update',\SwimLogEvaluation\Database::table('workouts'),array('moving_time_ms'=>null),array('id'=>$ids['pool']));
 $oldUnits=get_user_meta($owner,'swimlog_unit_preferences',true);
-update_user_meta($owner,'swimlog_unit_preferences',array('swim_course'=>'yd','running'=>'mi','walking'=>'mi','cycling'=>'km','weight'=>'lb','show_secondary'=>true));
+update_user_meta($owner,'swimlog_unit_preferences',array('swim_course'=>'yd','running'=>'mi','walking'=>'mi','cycling'=>'km','hiking'=>'mi','indoor_rowing'=>'m','weight'=>'lb','show_secondary'=>true));
 $nativePool=WD::load($owner,$ids['pool']); detail_check(!is_wp_error($nativePool) && $nativePool['summary']['Distance']==='2,000 m');
 $run=WD::load($owner,$ids['running']); detail_check(!is_wp_error($run) && $run['summary']['Environment']==='Unknown' && $run['summary']['Distance']==='1.86 mi (3.00 km)');
 detail_check(substr_count($run['route'],'<polyline')===2);
@@ -75,11 +92,20 @@ detail_check(strpos($run['route'],'style=')===false && strpos($run['route'],'10.
 detail_check(strpos(WD::render($run),'SWOLF')===false && strpos(WD::render($run),'Lengths and rest')===false);
 $walk=WD::load($owner,$ids['walking']); detail_check($walk['summary']['Distance']==='Distance unavailable' && $walk['route']==='');
 detail_check(strpos(WD::render($walk),'No usable GPS route')!==false);
+foreach(array('cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row')as$type=>$label){$activity=WD::load($owner,$ids[$type]);detail_check(!is_wp_error($activity)&&$activity['label']===$label&&isset($activity['summary']['Environment'])&&strpos(WD::render($activity),'SWOLF')===false);}
 $open=WD::load($owner,$ids['open_water']); detail_check($open['type']==='open_water' && !empty($open['analytics']['splits']));
 detail_check(strpos(WD::render($open),'Open-water summary')!==false && strpos(WD::render($open),'Lengths and rest')===false);
+$garminState=array('pending'=>1,'access_token'=>'PRIVATE_SYNC_TOKEN','source_key'=>'SECRET_SOURCE_ID');
+update_user_meta($owner,'swimlog_garmin_sync_last_error','PRIVATE_SYNC_ERROR');update_user_meta($owner,'swimlog_garmin_sync_last_result',$garminState);
+require_once dirname(__DIR__).'/app/SyncHealth.php';$health=\SwimlogStandalone\SyncHealth::load($owner);detail_check(!is_wp_error($health)&&$health['available']&&count($health['cards'])===4);
+$healthJson=wp_json_encode($health);detail_check(strpos($healthJson,'PRIVATE_SYNC_TOKEN')===false&&strpos($healthJson,'SECRET_SOURCE_ID')===false&&strpos($healthJson,'PRIVATE_SYNC_ERROR')===false);
+$manager=wp_create_user('synthetic_sync_manager_'.wp_generate_password(8,false),wp_generate_password(28));$managerUser=new WP_User($manager);$managerUser->add_cap('swimlog_view_own_results');$managerUser->add_cap('swimlog_manage_own_workouts');$managerUser->add_cap('swimlog_manage_all_users');
+$oldSyncCookie=$_COOKIE[LOGGED_IN_COOKIE];$managerToken=WP_Session_Tokens::get_instance($manager)->create(time()+3600);$_COOKIE[LOGGED_IN_COOKIE]=wp_generate_auth_cookie($manager,time()+3600,'logged_in',$managerToken);wp_set_current_user($manager);detail_check(is_wp_error(\SwimlogStandalone\SyncHealth::load($owner)));
+$_COOKIE[LOGGED_IN_COOKIE]=$oldSyncCookie;wp_set_current_user($owner);require_once ABSPATH.'wp-admin/includes/user.php';wp_delete_user($manager);
 $foreign=WD::load($owner,$ids['foreign']); $missing=WD::load($owner,99999999);
 detail_check(is_wp_error($foreign) && $foreign->get_error_message()===$missing->get_error_message() && $foreign->get_error_data()['status']===404);
 $user=get_user_by('id',$owner); $user->add_cap('swimlog_manage_all_users'); detail_check(is_wp_error(WD::load($owner,$ids['foreign']))); $user->remove_cap('swimlog_manage_all_users');
+$user->add_cap('swimlog_manage_own_workouts',false);wp_set_current_user(0);wp_set_current_user($owner);foreach(array('cycling','hiking','indoor_rowing')as$type)detail_check(is_wp_error(WD::load($owner,$ids[$type])));$user->add_cap('swimlog_manage_own_workouts',true);wp_set_current_user(0);wp_set_current_user($owner);
 foreach(array(null,array('bad'),0,-1,'1 OR 1=1') as $id) detail_check(is_wp_error(WD::load($owner,$id)));
 $user->add_cap('swimlog_manage_own_workouts',false); wp_set_current_user(0); wp_set_current_user($owner);
 detail_check(is_wp_error(WD::load($owner,$ids['running'])));

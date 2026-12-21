@@ -1,7 +1,10 @@
-Warning: truncated output (original token count: 14997)
-Total output lines: 695
-
 # Swim Log standalone
+
+> **No longer supported.** The standalone Swim Log application is no longer maintained. Its functionality has moved into the [WordPress Swim Log plugin](https://github.com/cmolnar65/swim-log-evaluation).
+>
+> Use the plugin repository for current development, support, and fixes.
+
+The documentation below describes the former standalone application and is retained for historical reference. Its installation and deployment instructions are no longer maintained.
 
 Dedicated interface for https://swimlog.cmolnar.com. WordPress at
 `/var/www/cmolnar.com/wp-load.php` remains the identity/session and data authority.
@@ -21,8 +24,10 @@ PHP 7.4–8.5, OpenSSL, and a single-site WordPress installation are the intende
 compatibility range. CI verifies the PHP matrix against a fresh current WordPress.
 Authentication requires the existing `swimlog_view_own_results` capability.
 Calendar reads additionally honor private-land capabilities and require the installed
-schema to be at least the active plugin runtime schema. The tested plugin checkpoint
-is recorded in CI and branding provenance. Missing capabilities fail closed.
+schema to be at least the active plugin runtime schema. The exact plugin commit and
+schema used by synthetic CI are recorded in [the compatibility baseline](docs/COMPATIBILITY.md).
+That checkpoint does not identify the version installed on any live site. The standalone
+does not run plugin migrations, and missing capabilities fail closed.
 
 ## Authentication boundary
 
@@ -114,20 +119,19 @@ capability-filtered navigation and existing plugin services.
 ## Private swimming goals
 
 The standalone Goals screen stores goals in the installed plugin's owner-scoped
-goals table and requires the swimmer's own workout-management capability. A
-one-time goal can target an evaluated distance, a course-specific pace per 100,
-or both, due by an inclusive date. Date-range goals total recorded pool and
-open-water swims from inclusive first and last days. The optional **Single
-Workout** mode requires one pool or open-water swim to reach the target; before
-completion it shows the longest single workout in the range, then caps progress
-at the target and records that workout's date. Unchecked goals retain cumulative
-progress, stopping at the first swim that reaches the target. Both modes use
-canonical meter distances (yard swims are normalized to meters), display in the
-goal's selected course unit, and exclude land and missing distances. One-time
-goals show the first qualifying performance date. Recorded swim distances and
-performances retain their course-specific units. Calendar markers show one-time
-due dates and range boundaries, with achieved dates in goal details. See
-[the standalone goals contract](docs/swim-goals.md).
+goals table and calculation services. It supports one-time performance,
+date-range distance, monthly distance, Monday–Sunday weekly swim frequency,
+personal-best improvement, date-range and single-workout duration, workout-count
+and single-workout PB goals. The plugin supplies duplicate-excluded progress,
+first qualifying dates, capped completion and immutable achievement milestones.
+Monthly and weekly goals show period-by-period achievement history. Existing
+optional one-time performance targets and their behavior are preserved by the
+standalone compatibility path. Text goals are previewed with the plugin parser
+and revalidated on import; batch creation uses the plugin's owner-scoped create
+service inside a transaction, so a failed goal leaves the batch unsaved.
+Unsupported plugin services produce an update message or controlled error. Goals
+stay private and add no database or migration. See [the standalone goals
+contract](docs/swim-goals.md).
 
 See [branding provenance](docs/BRANDING.md) and [carried-forward requirements](docs/ROADMAP.md).
 Tests activate the pinned plugin only in a disposable WordPress database. Synthetic
@@ -140,9 +144,9 @@ overflow at 1440, 768, 390 and 320 CSS pixels in Chromium, Firefox and WebKit.
 
 Recorded pool and open-water distances keep their stored meter or yard course on
 calendar entries and swim details; swimmer unit preferences never convert or
-combine those course-specific swims. Running and walking calendar distances use
-canonical meters with the installed plugin's per-swimmer mile/kilometer
-preference and optional alternate display. Private weight, bone-mass and
+combine those course-specific swims. Land activity calendar distances use
+canonical meters with the installed plugin's per-swimmer preference (miles or kilometers; indoor rowing also supports meters)
+and optional alternate display. Private weight, bone-mass and
 muscle-mass measurements use canonical kilograms with the plugin's
 pound/kilogram preference. Other measurement values keep their service units.
 Formatting is display-only; no workout or measurement data is rewritten. If an
@@ -178,18 +182,31 @@ standalone detail page with a return link preserving calendar date and view.
 The same-origin read-only detail endpoint requires the real WordPress cookie,
 own-results capability and a session-bound `swimlog_workout_detail` nonce. It derives
 the owner server-side and ignores client owner overrides; unknown and foreign IDs
-return the same 404. Land activities retain the existing additional owner capability
-checks. Responses are private/no-store. No notes, raw import metadata, source files,
-credentials or personal measurements are exposed by this surface.
+return the same 404. Running, walking, cycling, hiking and indoor-rowing
+activities retain the existing additional owner capability checks. Responses are
+private/no-store. No notes, raw import metadata, source files, credentials or
+personal measurements are exposed by this surface.
 
 Summary/laps/lengths/SWOLF/performances use existing plugin services. Open-water pace
 and split calculations use the existing analytics service, retaining estimated labels.
+Pool lengths are grouped into intervals only at recorded rest boundaries by the
+plugin detail-presentation service; prescribed sets are never inferred. Sport
+details show the plugin's cadence label/unit and stored averages/maxima when present.
+**Heart-Rate Zones** uses the plugin's five swimmer-configured thresholds and its
+owner-scoped timestamped trackpoint or Health Connect samples. Average/maximum heart
+rate alone never produces zone time. Samples are not included in standalone output;
+long gaps stay unmeasured, and missing thresholds or samples have explicit states.
 Routes reuse the plugin's public conservative SVG renderer (including sequence/time/
 missing-point gaps), sanitized for this page's CSP. No map tile service is contacted.
 The conservative renderer also requires recorded timestamps for open-water points;
 records without a usable connected segment show an explicit no-route state. Missing
 moving time, GPS, distances or stroke counts are not invented. No recorded data is
 modified. Large detail payloads fail explicitly rather than silently truncating.
+
+Workout details also verify measured five-zone coverage across pool and open-water
+swims, running, walking, cycling, hiking and indoor rowing. The synthetic fixture
+stores timestamped samples inside each workout interval and checks that the same
+plugin analysis service returns measured coverage for all seven types.
 
 ## Workout Log
 
@@ -203,10 +220,11 @@ Manage workouts for existing editing/import features.
 
 `Workout::query_for_user` supplies owner-scoped queries and stable date/ID ordering.
 `Training_Trends::summarize_workouts` and `Land_Activity::distances` supply separate
-swimming/running/walking totals over all matching pages. Missing distances remain
-unknown, recorded zero remains zero, and individual rows retain original units.
-Land rows, filters and totals require the plugin's existing private-land authorization.
-No owner parameter, notes, measurements, Garmin jobs or credentials are exposed.
+swimming, running, walking, cycling, hiking and indoor-rowing totals over all
+matching pages. Missing distances remain unknown, recorded zero remains zero, and individual rows retain original units.
+Land rows, filters and totals require the plugin's existing private-land
+authorization. The five supported land activity types appear only when the plugin
+authorizes private land activity access. No owner parameter, notes, measurements, Garmin jobs or credentials are exposed.
 
 Totals aggregate up to 10,000 matching workouts in bounded service-query batches.
 Larger histories remain paginated and ask for a narrower range for totals, rather
@@ -214,6 +232,50 @@ than showing a partial total. This avoids an unbounded aggregation on every page
 without introducing table queries or duplicated calculations. Synthetic integration
 and browser checks cover pagination, filter boundaries, ownership/capability denial,
 unknown/zero/yard distances, all-page totals, empty/error states and mobile details.
+
+Workouts → **Review duplicate workouts** shows owner-scoped, bounded candidate pairs
+from the plugin reconciliation service. It offers link/preferred-workout, dismiss
+and undo actions with the plugin's nonce and optimistic revision checks. Both
+recordings stay in the individual history; only the nonpreferred side is excluded
+from supported private and public aggregates. Pairwise matching never infers a
+transitive group. The screen displays safe provider labels and completeness counts,
+not source IDs, filenames, raw samples or private notes. If the installed plugin
+lacks the reconciliation schema or service, the screen gives a controlled update
+message. Synthetic integration and HTTP checks cover source matching, owner and
+manage-all isolation, stale actions, preferred totals, retained history, public
+totals and secret-field exclusion.
+
+The recorded activity view also covers the plugin's five private land activity
+types: running, walking, cycling, hiking and indoor rowing. Calendar cards, Workout
+Log filters and totals, and workout details call the existing plugin services;
+unit choices come from the plugin's swimmer preferences. These activities stay out
+of swimming-only evaluations and goal progress.
+
+Workout details include **Import provenance and completeness**, a read-only view of
+the plugin's stored source records, field availability (`recorded`, `zero`, or
+`missing`), and bounded counts of saved laps, lengths, GPS points and Health Connect
+samples. Health Connect detail payloads are reduced to stored/not-stored, field
+availability and series counts. Source labels describe attached import records;
+they do not establish which provider measured each individual value. The view never
+contacts providers or infers why a field is missing. It is owner-only, including for
+accounts with manage-all access, and excludes source identifiers, hashes, filenames,
+raw payloads, notes, routes and heart-rate samples. If the installed plugin lacks
+the diagnostics service, workout details remain available with an unavailable notice.
+The synthetic projection test feeds deliberately private canary values through
+fake plugin services and verifies that neither returned models nor rendered
+synchronization pages expose credentials, identifiers, raw payloads, notes, routes,
+or heart-rate samples. Missing-service and owner-isolation states are checked in
+the same PHP matrix.
+
+Settings → **Synchronization Health** shows the plugin's read-only owner summary for
+Garmin activities, Garmin measurements, iHealth measurements and Health Connect.
+Statuses distinguish disabled, not-yet-recorded, running, attention, healthy and
+old scheduled success. Last attempts, full successes, completed/partial scans,
+next scheduled time and bounded outcome counts are shown when available. Health
+Connect is app-pushed and is not judged by the WordPress cron interval. Viewing the
+page does not poll providers, retry jobs, change schedules or reauthorize accounts.
+The page uses only the current WordPress owner's service projection; credentials,
+raw errors, external IDs, measurements, GPS and heart-rate samples are excluded.
 
 Pool details also show total identified rest and calculated moving time (elapsed
 minus rest). Positive, complete rest-lap timing takes precedence; otherwise complete
@@ -391,8 +453,11 @@ row revision covering results and notes.…2997 tokens truncated…come SVG path
 paths. A null route emits no geometry, JSON, hidden coordinates, preloads or map
 requests. No tiles/provider receives routes. Route consent is independent: old
 swimlog_public_ows_routes authorizes swimming only; swimlog_public_routes covers
-supported sports. Cycling is deferred. Private calendar/measurement access is
-unchanged; a public land projection grants no private-calendar or mutation access.
+all seven types accepted by the plugin's canonical `Workout_Visibility` service:
+pool, open-water, running, walking, cycling, hiking and indoor rowing. The standalone
+public page presents the same whitelist-filtered, read-only DTO for each type.
+Private land calendar/measurement access is unchanged; public sharing grants no
+private-calendar or mutation access.
 
 Every public response (including 404s) is private, no-store; public DTOs/geometry
 are never stored in app transients or persistent caches. Pages restored from browser

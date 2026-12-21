@@ -13,18 +13,18 @@ final class WorkoutDetails {
         $workout=Workout::get_for_user((int)$id,$owner);
         if (!$workout) return new \WP_Error('detail_missing','Workout not found.',array('status'=>404));
         $type=$workout->workout_type??'pool';
-        if (!in_array($type,array('pool','open_water','running','walking'),true)) return new \WP_Error('detail_missing','Workout not found.',array('status'=>404));
-        if (in_array($type,array('running','walking'),true) && !\SwimLogEvaluation\Land_Activity::authorized($owner)) return new \WP_Error('detail_missing','Workout not found.',array('status'=>404));
+        if (!in_array($type,array('pool','open_water','running','walking','cycling','hiking','indoor_rowing'),true)) return new \WP_Error('detail_missing','Workout not found.',array('status'=>404));
+        if (\SwimLogEvaluation\Land_Activity::is_land($type) && !\SwimLogEvaluation\Land_Activity::authorized($owner)) return new \WP_Error('detail_missing','Workout not found.',array('status'=>404));
         $laps=Workout::laps((int)$id,$owner);
         $lengths=$type==='pool'?Workout::lengths((int)$id,$owner):array();
         $allowedLengths=array_flip(array('sequence_no','length_type','distance_m','stroke','stroke_count','elapsed_time_ms','swolf_score'));
         $lengths=array_map(static function($row)use($allowedLengths){return (object)array_intersect_key(get_object_vars($row),$allowedLengths);},$lengths);
         $points=$type!=='pool'?Workout::trackpoints((int)$id,$owner):array();
         if (count($laps)>2000 || count($lengths)>5000 || count($points)>50000) return new \WP_Error('detail_large','This workout is too large for the pop-up. Please use WordPress tools to view it.',array('status'=>413));
-        $labels=array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk');
+        $labels=array('pool'=>'Pool swim','open_water'=>'Open-water swim','running'=>'Run','walking'=>'Walk','cycling'=>'Cycling','hiking'=>'Hike','indoor_rowing'=>'Indoor row');
         require_once __DIR__.'/CalendarView.php';
         require_once __DIR__.'/UnitPreferences.php';
-        $distance=in_array($type,array('running','walking'),true)?UnitPreferences::landDistance($workout->total_distance_m??null,$type,$owner,$workout->original_distance??null,$workout->original_distance_unit??'m'):(isset($workout->original_distance)&&!empty($workout->original_distance_unit)?CalendarView::distance($workout->original_distance,$workout->original_distance_unit):CalendarView::distance($workout->total_distance_m));
+        $distance=\SwimLogEvaluation\Land_Activity::is_land($type)?UnitPreferences::landDistance($workout->total_distance_m??null,$type,$owner,$workout->original_distance??null,$workout->original_distance_unit??'m'):(isset($workout->original_distance)&&!empty($workout->original_distance_unit)?CalendarView::distance($workout->original_distance,$workout->original_distance_unit):CalendarView::distance($workout->total_distance_m));
         $summary=array(
             'Start'=>(string)$workout->workout_start,
             'Distance'=>$distance,
@@ -41,7 +41,51 @@ final class WorkoutDetails {
             $summary['Primary stroke']=self::stroke($workout->primary_stroke);
             $summary['Average SWOLF']=isset($workout->avg_swolf)?number_format_i18n((float)$workout->avg_swolf,2):'—';
         }
-        if (in_array($type,array('running','walking'),true)) $summary['Environment']=ucfirst($workout->activity_environment?:'unknown');
+        if (\SwimLogEvaluation\Land_Activity::is_land($type)) $summary['Environment']=ucfirst($workout->activity_environment?:'unknown');
+        $intervals=array();
+        if ($type==='pool' && is_readable(SWIMLOG_EVALUATION_DIR.'admin/class-admin-workout-detail-presentation.php')) {
+            require_once SWIMLOG_EVALUATION_DIR.'admin/class-admin-workout-detail-presentation.php';
+            if (is_callable(array('SwimLogEvaluation\\Admin_Workout_Detail_Presentation','swim_intervals'))) {
+                $courseUnit=in_array($workout->pool_length_unit??'',array('m','yd'),true)?$workout->pool_length_unit:'m';
+                $intervals=\SwimLogEvaluation\Admin_Workout_Detail_Presentation::swim_intervals($lengths,$courseUnit);
+            }
+        }
+        $sportMetrics=array();
+        if ($type!=='pool') {
+            foreach(array('average_heart_rate'=>'Average heart rate','max_heart_rate'=>'Maximum heart rate') as $field=>$label) {
+                if(isset($workout->$field)&&is_numeric($workout->$field)&&(int)$workout->$field>0)$sportMetrics[$label]=(int)$workout->$field.' bpm';
+            }
+            if(isset($workout->average_cadence)&&is_numeric($workout->average_cadence)) {
+                $presentation='SwimLogEvaluation\\Admin_Workout_Detail_Presentation';
+                if(is_readable(SWIMLOG_EVALUATION_DIR.'admin/class-admin-workout-detail-presentation.php'))require_once SWIMLOG_EVALUATION_DIR.'admin/class-admin-workout-detail-presentation.php';
+                $label=is_callable(array($presentation,'cadence_label'))?$presentation::cadence_label($type):'Cadence';
+                $unit=is_callable(array($presentation,'cadence_unit'))?$presentation::cadence_unit($type):'';
+                $sportMetrics[$label.' (average)']=number_format_i18n((float)$workout->average_cadence,1).($unit?' '.$unit:'');
+            }
+            if(isset($workout->max_cadence)&&is_numeric($workout->max_cadence)) {
+                $presentation='SwimLogEvaluation\\Admin_Workout_Detail_Presentation';
+                $label=is_callable(array($presentation,'cadence_label'))?$presentation::cadence_label($type):'Cadence';
+                $unit=is_callable(array($presentation,'cadence_unit'))?$presentation::cadence_unit($type):'';
+                $sportMetrics[$label.' (maximum)']=number_format_i18n((float)$workout->max_cadence,1).($unit?' '.$unit:'');
+            }
+        }
+        $heartRate=array('available'=>false,'reason'=>'Heart-rate zone analysis is unavailable in this installed Swim Log version.','zones'=>array());
+        $zoneFile=SWIMLOG_EVALUATION_DIR.'includes/class-heart-rate-zones.php';
+        if(is_readable($zoneFile)) {
+            require_once $zoneFile;
+            $zoneClass='SwimLogEvaluation\\Heart_Rate_Zones';
+            if(is_callable(array($zoneClass,'get_starts'))&&is_callable(array($zoneClass,'samples_for_workout'))&&is_callable(array($zoneClass,'analyze'))) {
+                $starts=$zoneClass::get_starts($owner);
+                if(!$starts) $heartRate['reason']='Set all five heart-rate zone thresholds in Swimmer Configuration to view measured time in zone.';
+                else {
+                    $samples=$zoneClass::samples_for_workout((int)$id,$owner);
+                    $analysis=$zoneClass::analyze($samples,$starts,$workout->elapsed_time_ms??null);
+                    if(!$samples||empty($analysis['sample_count'])) $heartRate['reason']='No timestamped heart-rate samples are available. Average and maximum heart rate cannot determine time in zone.';
+                    elseif(!$analysis) $heartRate['reason']='Heart-rate zone analysis is unavailable for this workout.';
+                    else $heartRate=array('available'=>true,'reason'=>'Time is calculated only between nearby stored samples; gaps over 15 seconds are not filled.','zones'=>$analysis['zones'],'below_zone_one_ms'=>$analysis['below_zone_one_ms'],'below_zone_one_percent'=>$analysis['below_zone_one_percent'],'coverage_ms'=>$analysis['coverage_ms'],'coverage_percent'=>$analysis['coverage_percent'],'unmeasured_ms'=>$analysis['unmeasured_ms']);
+                }
+            }
+        }
         $route='';
         if ($points) {
             // Public pure renderer; no admin request handlers or theme assets are run.
@@ -51,7 +95,9 @@ final class WorkoutDetails {
         }
         require_once __DIR__.'/WorkoutAssociations.php';
         $association=current_user_can('swimlog_manage_own_workouts')?WorkoutAssociations::forWorkout($owner,(int)$id):null;
-        return array('association'=>$association,'id'=>(int)$id,'type'=>$type,'label'=>$labels[$type],'summary'=>$summary,'timing'=>$timing,'laps'=>$laps,'lengths'=>$lengths,'route'=>$route,'performances'=>$type==='pool'?Workout::performances((int)$id,$owner):array(),'analytics'=>$type==='open_water'?Workout::open_water_analytics((int)$id,$owner):array());
+        require_once __DIR__.'/ImportDiagnostics.php';
+        $diagnostics=ImportDiagnostics::load($owner,(int)$id);if(is_wp_error($diagnostics))return $diagnostics;
+        return array('association'=>$association,'id'=>(int)$id,'type'=>$type,'label'=>$labels[$type],'summary'=>$summary,'sport_metrics'=>$sportMetrics,'intervals'=>$intervals,'heart_rate_zones'=>$heartRate,'timing'=>$timing,'laps'=>$laps,'lengths'=>$lengths,'route'=>$route,'performances'=>$type==='pool'?Workout::performances((int)$id,$owner):array(),'analytics'=>$type==='open_water'?Workout::open_water_analytics((int)$id,$owner):array(),'diagnostics'=>$diagnostics);
     }
     /** Display-only pool estimate. Laps and lengths overlap, so never add both. */
     public static function poolTiming($elapsed,$laps,$lengths) {
