@@ -1,7 +1,10 @@
-Warning: truncated output (original token count: 14997)
-Total output lines: 695
-
 # Swim Log standalone
+
+> **No longer supported.** The standalone Swim Log application is no longer maintained. Its functionality has moved into the [WordPress Swim Log plugin](https://github.com/cmolnar65/swim-log-evaluation).
+>
+> Use the plugin repository for current development, support, and fixes.
+
+The documentation below describes the former standalone application and is retained for historical reference. Its installation and deployment instructions are no longer maintained.
 
 Dedicated interface for https://swimlog.cmolnar.com. WordPress at
 `/var/www/cmolnar.com/wp-load.php` remains the identity/session and data authority.
